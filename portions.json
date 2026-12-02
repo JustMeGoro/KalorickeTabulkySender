@@ -928,5 +928,68 @@
     ],
     "extras": [],
     "closed": true
+  },
+  "2026-12-02": {
+    "meal": "Vepřové bratislavské maso houskový knedlík",
+    "photoHash": "fc6c8777c8c6bf3a",
+    "createdAt": "2026-12-02T12:29:57.508Z",
+    "items": [
+      {
+        "name": "vepřové maso",
+        "grams": 90
+      },
+      {
+        "name": "houskový knedlík",
+        "grams": 180
+      },
+      {
+        "name": "mrkev",
+        "grams": 25
+      },
+      {
+        "name": "celer",
+        "grams": 15
+      },
+      {
+        "name": "petržel",
+        "grams": 10
+      },
+      {
+        "name": "hrášek",
+        "grams": 15
+      },
+      {
+        "name": "kyselá okurka",
+        "grams": 15
+      },
+      {
+        "name": "smetana",
+        "grams": 20
+      },
+      {
+        "name": "pšeničná mouka",
+        "grams": 10
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 10
+      }
+    ],
+    "extras": [
+      {
+        "id": "x1",
+        "name": "nápoj",
+        "grams": 150,
+        "confident": true,
+        "box": [
+          0,
+          0,
+          320,
+          110
+        ],
+        "note": "sklenice s nápojem v levém horním rohu"
+      }
+    ],
+    "closed": true
   }
 }

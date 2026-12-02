@@ -1180,5 +1180,14 @@
     "unit": "ml",
     "kcalPer100": 41,
     "reason": "Kandidát 0 představuje běžný ovocný nápoj s odpovídající kalorickou hodnotou pro nápoj ze školního oběda."
+  },
+  "nápoj": {
+    "status": "ok",
+    "id": "a16d7b1e7aa5994b",
+    "url": "kakaovy-mlecny-napoj",
+    "title": "Kakaový mléčný nápoj",
+    "unit": "ml",
+    "kcalPer100": 60,
+    "reason": "Položka kakaový mléčný nápoj je nejvíce neutrální a obecná volba pro školní nápoj, zatímco ostatní kandidáti jsou konkrétní značkové jogurtové nebo proteinové výrobky."
   }
 }
