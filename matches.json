@@ -1189,5 +1189,14 @@
     "unit": "ml",
     "kcalPer100": 60,
     "reason": "Položka kakaový mléčný nápoj je nejvíce neutrální a obecná volba pro školní nápoj, zatímco ostatní kandidáti jsou konkrétní značkové jogurtové nebo proteinové výrobky."
+  },
+  "kuřecí maso pečené": {
+    "status": "ok",
+    "id": "d3063c60d3c2b2cf",
+    "url": "kureci-maso-pecene",
+    "title": "kuřecí maso pečené",
+    "unit": "g",
+    "kcalPer100": 174,
+    "reason": "Položka 0 přesně odpovídá hledané surovině „kuřecí maso pečené“ a jedná se o obecnou tepelně upravenou potravinu bez přidaných značek či dalších ingrediencí."
   }
 }

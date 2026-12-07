@@ -1455,6 +1455,20 @@
         "name": "houskový knedlík",
         "grams": 200
       }
+    ],
+    "Pikantní majonezové kuřecí špalíky vař, brambor": [
+      {
+        "name": "kuřecí maso pečené",
+        "grams": 160
+      },
+      {
+        "name": "brambory vařené",
+        "grams": 250
+      },
+      {
+        "name": "majonéza",
+        "grams": 35
+      }
     ]
   }
 }

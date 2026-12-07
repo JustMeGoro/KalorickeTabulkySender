@@ -1,7 +1,7 @@
 {
   "source": "https://secure.ulrichsw.cz/estrava/api/?v=1&action=publicjidelnicek&idzar=103&typ=2&lang=CZ",
   "canteen": "Gymnázium Orlová",
-  "fetchedAt": "2026-12-05T01:26:43.772Z",
+  "fetchedAt": "2026-12-07T16:29:58.778Z",
   "days": [
     {
       "date": "2026-12-01",
@@ -129,7 +129,7 @@
         {
           "slot": "Oběd 1",
           "type": "main",
-          "name": "Pikantní majonezové křidýlka vař, brambor"
+          "name": "Pikantní majonezové kuřecí špalíky vař, brambor"
         },
         {
           "slot": "Oběd 2",
