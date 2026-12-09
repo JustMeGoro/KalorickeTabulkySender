@@ -991,5 +991,62 @@
       }
     ],
     "closed": true
+  },
+  "2026-12-09": {
+    "meal": "Španělský ptáček dušená rýže, salát",
+    "photoHash": "49493091b9864f0a",
+    "createdAt": "2026-12-09T16:52:46.874Z",
+    "items": [
+      {
+        "name": "hovězí maso",
+        "grams": 120
+      },
+      {
+        "name": "rýže vařená",
+        "grams": 240
+      },
+      {
+        "name": "párky",
+        "grams": 20
+      },
+      {
+        "name": "vejce uvařené",
+        "grams": 20
+      },
+      {
+        "name": "anglická slanina",
+        "grams": 15
+      },
+      {
+        "name": "kyselá okurka",
+        "grams": 20
+      },
+      {
+        "name": "cibule",
+        "grams": 15
+      },
+      {
+        "name": "pšeničná mouka",
+        "grams": 10
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 15
+      },
+      {
+        "name": "hořčice plnotučná",
+        "grams": 10
+      },
+      {
+        "name": "okurka",
+        "grams": 20
+      },
+      {
+        "name": "cukr",
+        "grams": 1
+      }
+    ],
+    "extras": [],
+    "closed": true
   }
 }
