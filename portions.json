@@ -1048,5 +1048,60 @@
     ],
     "extras": [],
     "closed": true
+  },
+  "2026-12-14": {
+    "meal": "Svíčková na smetaně houskový a karlovarský knedlík",
+    "photoHash": "fe115b05df4aa2ae",
+    "createdAt": "2026-12-14T12:45:42.011Z",
+    "items": [
+      {
+        "name": "hovězí maso vařené",
+        "grams": 100
+      },
+      {
+        "name": "smetana ke šlehání",
+        "grams": 40
+      },
+      {
+        "name": "kořenová zelenina vařená",
+        "grams": 60
+      },
+      {
+        "name": "houskový knedlík",
+        "grams": 150
+      },
+      {
+        "name": "karlovarský knedlík",
+        "grams": 100
+      },
+      {
+        "name": "máslo",
+        "grams": 10
+      },
+      {
+        "name": "hladká mouka",
+        "grams": 15
+      },
+      {
+        "name": "hovězí vývar",
+        "grams": 80
+      }
+    ],
+    "extras": [
+      {
+        "id": "x1",
+        "name": "pivo",
+        "grams": 200,
+        "confident": true,
+        "box": [
+          707,
+          0,
+          1000,
+          150
+        ],
+        "note": ""
+      }
+    ],
+    "closed": true
   }
 }

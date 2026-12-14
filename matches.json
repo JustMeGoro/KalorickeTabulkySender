@@ -1198,5 +1198,14 @@
     "unit": "g",
     "kcalPer100": 174,
     "reason": "Položka 0 přesně odpovídá hledané surovině „kuřecí maso pečené“ a jedná se o obecnou tepelně upravenou potravinu bez přidaných značek či dalších ingrediencí."
+  },
+  "pivo": {
+    "status": "ok",
+    "id": "2e80d768207cbf01",
+    "url": "pivo",
+    "title": "pivo",
+    "unit": "ml",
+    "kcalPer100": 42,
+    "reason": "Položka pivo je nejobecnější variantou, která odpovídá zadání bez specifikace stupňovitosti nebo značky."
   }
 }
