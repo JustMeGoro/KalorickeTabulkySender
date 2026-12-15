@@ -1103,5 +1103,56 @@
       }
     ],
     "closed": true
+  },
+  "2026-12-15": {
+    "meal": "Krůtí kostky se zelenými fazolky a tarhoní zel salát",
+    "photoHash": "bef6518cace4d103",
+    "createdAt": "2026-12-15T13:12:22.285Z",
+    "items": [
+      {
+        "name": "krůtí maso",
+        "grams": 30
+      },
+      {
+        "name": "zelené fazolky",
+        "grams": 15
+      },
+      {
+        "name": "tarhoňa vařená",
+        "grams": 50
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 4
+      },
+      {
+        "name": "pšeničná mouka",
+        "grams": 3
+      },
+      {
+        "name": "hlávkové zelí",
+        "grams": 20
+      },
+      {
+        "name": "cukr",
+        "grams": 1
+      }
+    ],
+    "extras": [
+      {
+        "id": "x1",
+        "name": "dukátové buchtičky s vanilkovým krémem",
+        "grams": 380,
+        "confident": true,
+        "box": [
+          77,
+          160,
+          915,
+          866
+        ],
+        "note": ""
+      }
+    ],
+    "closed": true
   }
 }

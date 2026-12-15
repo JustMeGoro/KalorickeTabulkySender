@@ -1207,5 +1207,14 @@
     "unit": "ml",
     "kcalPer100": 42,
     "reason": "Položka pivo je nejobecnější variantou, která odpovídá zadání bez specifikace stupňovitosti nebo značky."
+  },
+  "dukátové buchtičky s vanilkovým krémem": {
+    "status": "ok",
+    "id": "014d1876b5114a778bcb6f915571ef79",
+    "url": "dukatove-buchticky-s-vanilkovym-kremem",
+    "title": "Dukátové buchtičky s vanilkovým krémem",
+    "unit": "g",
+    "kcalPer100": 267,
+    "reason": "Kandidát 1 je obecná nebrandovaná položka představující hotové jídlo s odpovídající energetickou hodnotou."
   }
 }
