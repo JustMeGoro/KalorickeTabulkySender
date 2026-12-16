@@ -1154,5 +1154,46 @@
       }
     ],
     "closed": true
+  },
+  "2026-12-16": {
+    "meal": "Luhačovický špaček bram. kaše",
+    "photoHash": "2ab61d0f54671364",
+    "createdAt": "2026-12-16T12:31:15.974Z",
+    "items": [
+      {
+        "name": "vepřové maso",
+        "grams": 120
+      },
+      {
+        "name": "brambory vařené",
+        "grams": 250
+      },
+      {
+        "name": "máslo",
+        "grams": 15
+      },
+      {
+        "name": "mléko polotučné",
+        "grams": 50
+      },
+      {
+        "name": "hladká mouka",
+        "grams": 10
+      },
+      {
+        "name": "olej řepkový",
+        "grams": 10
+      },
+      {
+        "name": "cibule",
+        "grams": 30
+      },
+      {
+        "name": "vývar masový",
+        "grams": 100
+      }
+    ],
+    "extras": [],
+    "closed": true
   }
 }
