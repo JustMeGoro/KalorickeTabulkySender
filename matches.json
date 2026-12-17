@@ -1216,5 +1216,77 @@
     "unit": "g",
     "kcalPer100": 267,
     "reason": "Kandidát 1 je obecná nebrandovaná položka představující hotové jídlo s odpovídající energetickou hodnotou."
+  },
+  "špagety vařené": {
+    "status": "ok",
+    "id": "f2f4ad22f509b767",
+    "url": "spagety-varene",
+    "title": "špagety vařené",
+    "unit": "g",
+    "kcalPer100": 142,
+    "reason": "Kandidát 0 přesně odpovídá zadání 'špagety vařené', jedná se o uvařenou těstovinu a obecnou nebrandovanou položku."
+  },
+  "vepřové mleté maso": {
+    "status": "ok",
+    "id": "f1b6839e4a484a68808bbe04c7c28840",
+    "url": "veprove-maso-mlete-restovane",
+    "title": "vepřové maso mleté restované",
+    "unit": "g",
+    "kcalPer100": 297,
+    "reason": "Položka 3 odpovídá tepelně upravenému vepřovému mletému masu a je obecnější než ostatní specifické nebo směsné varianty."
+  },
+  "rajčata krájená": {
+    "status": "ok",
+    "id": "694d7d89c384c1e2",
+    "url": "rajcata-krajena",
+    "title": "rajčata krájená",
+    "unit": "g",
+    "kcalPer100": 22,
+    "reason": "Položka 0 je obecná a nejlépe odpovídá popisu suroviny bez vazby na konkrétní značku."
+  },
+  "párek": {
+    "status": "ok",
+    "id": "fc70b36b19c4f85b",
+    "url": "parek-parky",
+    "title": "párek (párky)",
+    "unit": "g",
+    "kcalPer100": 288,
+    "reason": "Položka párek (párky) představuje nejobecnější variantu pro surovinu párek v tepelně upraveném stavu."
+  },
+  "mleté maso mix": {
+    "status": "ok",
+    "id": "f582d8593c7a4d41b3fc64c09df28970",
+    "url": "mlete-maso-mix-veprove-hovezi-maso-uzeniny-policka",
+    "title": "Mleté maso mix vepřové & hovězí Maso uzeniny Polička",
+    "unit": "g",
+    "kcalPer100": 143,
+    "reason": "Položka 0 představuje obecný mix vepřového a hovězího masa s kalorickou hodnotou, která nejlépe odpovídá průměrnému obsahu tuku v tepelně upraveném mletém mase používaném ve školních jídelnách."
+  },
+  "bílé víno": {
+    "status": "ok",
+    "id": "61271aa1e15af7de",
+    "url": "vino-bile",
+    "title": "víno bílé",
+    "unit": "ml",
+    "kcalPer100": 78,
+    "reason": "Položka víno bílé je nejobecnější variantou pro surovinu v receptu, která odpovídá běžnému obsahu kalorií pro bílé víno používané při vaření."
+  },
+  "vepřová panenka": {
+    "status": "ok",
+    "id": "392309f6bea4487f9531f3ba0f97eecc",
+    "url": "veprova-panenka-pecena",
+    "title": "vepřová panenka pečená",
+    "unit": "g",
+    "kcalPer100": 171,
+    "reason": "Kandidát 2 představuje nejběžnější obecnou tepelně upravenou (pečenou) variantu vepřové panenky."
+  },
+  "lišky": {
+    "status": "ok",
+    "id": "4315eaac588b2ba6",
+    "url": "restovane-lisky",
+    "title": "Restované lišky",
+    "unit": "g",
+    "kcalPer100": 35,
+    "reason": "Kandidát 6 (Restované lišky) představuje tepelně upravenou variantu houby lišky, což odpovídá zadání pro hotové jídlo z oběda."
   }
 }

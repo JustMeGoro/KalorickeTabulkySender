@@ -1,7 +1,7 @@
 {
   "source": "https://secure.ulrichsw.cz/estrava/api/?v=1&action=publicjidelnicek&idzar=103&typ=2&lang=CZ",
   "canteen": "Gymnázium Orlová",
-  "fetchedAt": "2026-12-17T00:39:37.026Z",
+  "fetchedAt": "2026-12-17T11:20:01.431Z",
   "days": [
     {
       "date": "2026-12-01",
@@ -235,6 +235,56 @@
           "slot": "Oběd 1",
           "type": "main",
           "name": "Segedínksý guláš )1.1,7,9) houskový knedlík"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-04",
+      "meals": [
+        {
+          "slot": "Oběd 1",
+          "type": "main",
+          "name": "Špagety s vepřovým mletým masem,rajčaty a sýrem"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-05",
+      "meals": [
+        {
+          "slot": "Oběd 1",
+          "type": "main",
+          "name": "Pečený párek, čočka na kyselo, chléb"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-06",
+      "meals": [
+        {
+          "slot": "Oběd 1",
+          "type": "main",
+          "name": "Sekaný řízek v těstíčku bram. kaše"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-07",
+      "meals": [
+        {
+          "slot": "Oběd 1",
+          "type": "main",
+          "name": "Curyšská kuřecí směs dušená rýže"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-08",
+      "meals": [
+        {
+          "slot": "Oběd 1",
+          "type": "main",
+          "name": "Vepřová panenka s omáčkou z lišek (houby) na smetaně šťouchaný brambor"
         }
       ]
     }

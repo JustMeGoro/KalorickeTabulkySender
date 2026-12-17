@@ -1469,6 +1469,164 @@
         "name": "majonéza",
         "grams": 35
       }
+    ],
+    "Špagety s vepřovým mletým masem,rajčaty a sýrem": [
+      {
+        "name": "špagety vařené",
+        "grams": 200
+      },
+      {
+        "name": "vepřové mleté maso",
+        "grams": 100
+      },
+      {
+        "name": "rajčata krájená",
+        "grams": 120
+      },
+      {
+        "name": "sýr eidam",
+        "grams": 30
+      },
+      {
+        "name": "cibule",
+        "grams": 30
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 10
+      },
+      {
+        "name": "rajčatový protlak",
+        "grams": 20
+      }
+    ],
+    "Pečený párek, čočka na kyselo, chléb": [
+      {
+        "name": "párek",
+        "grams": 100
+      },
+      {
+        "name": "čočka vařená",
+        "grams": 220
+      },
+      {
+        "name": "chléb",
+        "grams": 60
+      },
+      {
+        "name": "cibule",
+        "grams": 20
+      },
+      {
+        "name": "pšeničná mouka",
+        "grams": 15
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 15
+      },
+      {
+        "name": "ocet",
+        "grams": 10
+      },
+      {
+        "name": "cukr",
+        "grams": 5
+      }
+    ],
+    "Sekaný řízek v těstíčku bram. kaše": [
+      {
+        "name": "mleté maso mix",
+        "grams": 120
+      },
+      {
+        "name": "vejce",
+        "grams": 30
+      },
+      {
+        "name": "strouhanka",
+        "grams": 20
+      },
+      {
+        "name": "olej",
+        "grams": 15
+      },
+      {
+        "name": "brambory vařené",
+        "grams": 250
+      },
+      {
+        "name": "máslo",
+        "grams": 10
+      },
+      {
+        "name": "mléko",
+        "grams": 40
+      }
+    ],
+    "Curyšská kuřecí směs dušená rýže": [
+      {
+        "name": "kuřecí prsa",
+        "grams": 120
+      },
+      {
+        "name": "rýže vařená",
+        "grams": 200
+      },
+      {
+        "name": "smetana ke šlehání",
+        "grams": 50
+      },
+      {
+        "name": "žampiony",
+        "grams": 50
+      },
+      {
+        "name": "cibule",
+        "grams": 30
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 10
+      },
+      {
+        "name": "bílé víno",
+        "grams": 30
+      }
+    ],
+    "Vepřová panenka s omáčkou z lišek (houby) na smetaně šťouchaný brambor": [
+      {
+        "name": "vepřová panenka",
+        "grams": 120
+      },
+      {
+        "name": "lišky",
+        "grams": 50
+      },
+      {
+        "name": "smetana ke šlehání",
+        "grams": 40
+      },
+      {
+        "name": "brambory vařené",
+        "grams": 250
+      },
+      {
+        "name": "máslo",
+        "grams": 15
+      },
+      {
+        "name": "olej",
+        "grams": 10
+      },
+      {
+        "name": "cibule",
+        "grams": 20
+      },
+      {
+        "name": "hladká mouka",
+        "grams": 5
+      }
     ]
   }
 }
