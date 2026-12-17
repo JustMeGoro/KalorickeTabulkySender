@@ -1288,5 +1288,23 @@
     "unit": "g",
     "kcalPer100": 35,
     "reason": "Kandidát 6 (Restované lišky) představuje tepelně upravenou variantu houby lišky, což odpovídá zadání pro hotové jídlo z oběda."
+  },
+  "mouka pšeničná": {
+    "status": "ok",
+    "id": "4fa6314194ca1a83",
+    "url": "psenicna-mouka-hladka",
+    "title": "pšeničná mouka hladká",
+    "unit": "g",
+    "kcalPer100": 356,
+    "reason": "Všechny nabízené varianty jsou syrové suroviny, proto jsem vybral obecnou položku pšeničná mouka hladká, která je pro školní obědy nejčastějším základem."
+  },
+  "kyselé okurky": {
+    "status": "ok",
+    "id": "da3c088b1b37a47c",
+    "url": "okurka-kysela",
+    "title": "okurka kyselá",
+    "unit": "g",
+    "kcalPer100": 30,
+    "reason": "Položka představuje obecný název pro kyselé okurky bez značky a odpovídá stavu hotové potraviny."
   }
 }

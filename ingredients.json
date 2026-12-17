@@ -1627,6 +1627,40 @@
         "name": "hladká mouka",
         "grams": 5
       }
+    ],
+    "Pečený párek, čočka na kyselo, chléb, kys okurek": [
+      {
+        "name": "párek",
+        "grams": 100
+      },
+      {
+        "name": "čočka vařená",
+        "grams": 200
+      },
+      {
+        "name": "cibule",
+        "grams": 30
+      },
+      {
+        "name": "olej",
+        "grams": 10
+      },
+      {
+        "name": "mouka pšeničná",
+        "grams": 10
+      },
+      {
+        "name": "ocet",
+        "grams": 10
+      },
+      {
+        "name": "chléb",
+        "grams": 60
+      },
+      {
+        "name": "kyselé okurky",
+        "grams": 50
+      }
     ]
   }
 }

@@ -1,7 +1,7 @@
 {
   "source": "https://secure.ulrichsw.cz/estrava/api/?v=1&action=publicjidelnicek&idzar=103&typ=2&lang=CZ",
   "canteen": "Gymnázium Orlová",
-  "fetchedAt": "2026-12-17T11:20:01.431Z",
+  "fetchedAt": "2026-12-17T19:01:52.502Z",
   "days": [
     {
       "date": "2026-12-01",
@@ -254,7 +254,7 @@
         {
           "slot": "Oběd 1",
           "type": "main",
-          "name": "Pečený párek, čočka na kyselo, chléb"
+          "name": "Pečený párek, čočka na kyselo, chléb, kys okurek"
         }
       ]
     },

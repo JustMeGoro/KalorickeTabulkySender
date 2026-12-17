@@ -1195,5 +1195,38 @@
     ],
     "extras": [],
     "closed": true
+  },
+  "2026-12-17": {
+    "meal": "Přírodní rybí filé na másle šťouchaný brambor kompot",
+    "photoHash": "564f3f7d0c3516c8",
+    "createdAt": "2026-12-17T19:05:28.848Z",
+    "items": [
+      {
+        "name": "rybí filé",
+        "grams": 130
+      },
+      {
+        "name": "brambory vařené",
+        "grams": 220
+      },
+      {
+        "name": "máslo",
+        "grams": 15
+      },
+      {
+        "name": "cibule",
+        "grams": 5
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 8
+      },
+      {
+        "name": "ovocný kompot",
+        "grams": 38
+      }
+    ],
+    "extras": [],
+    "closed": true
   }
 }
