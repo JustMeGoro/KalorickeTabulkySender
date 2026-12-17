@@ -1,1 +1,1 @@
-[]
+[{"id":"gemini-overload","level":"warn","title":"Gemini is overloaded","text":"18 requests to Gemini failed in the last run. Runs are slower than usual but retry other models.","since":"2026-12-17T11:37:11.696Z","updatedAt":"2026-12-17T11:37:11.696Z"}]
