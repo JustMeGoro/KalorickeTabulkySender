@@ -260,3 +260,10 @@ account, and lets you add or remove people.
   commit `recipients-public.pem`.
 - "Connected" means the person appears in the bot account's list of connected people. A new person has to add the
   bot's e-mail in Kalorické tabulky (Nastavení → Sdílení) first. Someone who joins does not receive earlier days.
+
+---
+
+## Calibration tab
+
+Photograph any food in the **Calibration** tab and write what it really weighs (name + grams, optional macros under the three dots), or fill the table from a screenshot of a Kalorické tabulky entry (read by Gemini in the cloud, see `calibration-cli.mjs`). Examples are saved in `calibration/` and `portion.mjs` shows up to 4 similar ones to Gemini next to each lunch photo (see `calibration.mjs`). Gemini is not retrained - the examples go into the prompt.
+

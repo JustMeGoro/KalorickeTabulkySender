@@ -10,6 +10,7 @@
 // Does nothing when this very photo was already processed (use --force). Needs GEMINI_API_KEY.
 import { readFile } from "node:fs/promises";
 import { generateJson } from "./gemini.mjs";
+import { loadCalibrations, pickReferences, referenceIntro } from "./calibration.mjs";
 import { hashFile, readPortions, writePortions } from "./plan.mjs";
 
 const args = process.argv.slice(2);
@@ -36,7 +37,11 @@ if (!FORCE && portions[isoDate]?.photoHash === photoHash && portions[isoDate]?.m
   process.exit(0);
 }
 
-const prompt = `The photo shows a school lunch on a tray: "${lunch.name}".
+// up to 4 of the user's own calibration examples (photo + exact weights) help Gemini judge the portions
+const refs = pickReferences(await loadCalibrations(), estimate.map((e) => e.name));
+if (refs.length) console.log(`  using ${refs.length} calibration example(s)`);
+
+const prompt = referenceIntro(refs) + `The photo shows a school lunch on a tray: "${lunch.name}".
 The recipe has these ingredients, with a typical portion estimated in grams (cooked / as served):
 ${estimate.map((e) => `- ${e.name}: ${e.grams} g`).join("\n")}
 
@@ -83,7 +88,10 @@ const schema = {
 };
 
 console.log(`${isoDate}  ${lunch.name}  (photo ${Math.round(photo.length / 1024)} kB)`);
-const answer = await generateJson(prompt, schema, [{ mimeType: "image/jpeg", data: photo.toString("base64") }]);
+const answer = await generateJson(prompt, schema, [
+  ...refs.map((r) => ({ mimeType: "image/jpeg", data: r.photo.toString("base64") })),
+  { mimeType: "image/jpeg", data: photo.toString("base64") },
+]);
 
 // Guard against nonsense: stay between a quarter and 2.5x of the estimate; unknown names are ignored.
 const items = estimate.map((e) => {
