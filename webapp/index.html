@@ -85,18 +85,26 @@
   .alert.warn b { color:var(--warn); }
   .alert b { display:block; } .alert .when { font-size:12px; color:var(--muted); margin-top:2px; }
   .dot { color:var(--err); }
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .top h1 { margin:8px 0 12px; }
+  #gear, #settingsBack { width:auto; margin:0; padding:4px 10px; background:transparent; color:var(--accent); border:0; font-size:24px; line-height:1; }
+  .sethead { display:flex; align-items:center; gap:6px; margin-bottom:6px; } .sethead h2 { margin:0; }
+  #histBox summary { color:var(--fg); font-size:15px; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
-<h1>Lunch</h1>
+<div class="top">
+  <h1>Lunch</h1>
+  <button id="gear" aria-label="Settings" title="Settings">⚙</button>
+</div>
 
 <div class="qbanner" id="qBanner" hidden>
   <span id="qBannerText"></span>
   <button id="qBannerBtn">Answer</button>
 </div>
 
-<div class="tabs">
+<div class="tabs" id="tabs">
   <button id="tabPhoto" class="on">Photo</button>
   <button id="tabDash">Dashboard</button>
   <button id="tabRec">Recipients</button>
@@ -134,10 +142,10 @@
     <div class="term" id="term">Nothing yet.</div>
     <div id="prevAttempt" hidden></div>
   </div>
-  <div class="card">
-    <h2>Recent runs</h2>
+  <details class="card" id="histBox">
+    <summary><b>Recent runs</b></summary>
     <ul class="hist" id="hist"><li class="muted">Nothing yet.</li></ul>
-  </div>
+  </details>
 </section>
 
 <section id="viewCal" hidden>
@@ -194,8 +202,8 @@
   </div>
 </section>
 
-<details class="card" id="settings">
-  <summary>Settings</summary>
+<section class="card" id="pageSettings" hidden>
+  <div class="sethead"><button id="settingsBack" aria-label="Back" title="Back">←</button><h2>Settings</h2></div>
   <label for="repo">Repository (owner/name)</label>
   <input type="text" id="repo" value="JustMeGoro/KalorickeTabulkySender" autocapitalize="off" autocomplete="off">
   <label for="token">GitHub token (this repo only, Contents: read and write)</label>
@@ -207,7 +215,7 @@
   <button id="pushBtn" class="secondary">Enable notifications</button>
   <button id="pushLocal" class="secondary">Show a test notification here</button>
   <small id="pushDiag"></small>
-</details>
+</section>
 
 <div class="cam" id="cam" hidden>
   <video id="camVideo" playsinline autoplay muted></video>
@@ -261,7 +269,6 @@ const el = (tag, cls, text) => {
 $("date").value = today();
 $("repo").value = store.get("repo") || $("repo").value;
 $("token").value = store.get("token");
-if (!store.get("token")) $("settings").open = true;
 
 const api = (path, opts = {}) =>
   fetch(`https://api.github.com/repos/${$("repo").value.trim()}/contents/${path}`, {
@@ -271,6 +278,8 @@ const api = (path, opts = {}) =>
 
 // ---- tabs -----------------------------------------------------------------------------------
 function showTab(name) {
+  $("pageSettings").hidden = true;
+  $("tabs").hidden = false;
   $("viewPhoto").hidden = name !== "photo";
   $("viewDash").hidden = name !== "dash";
   $("viewRec").hidden = name !== "rec";
@@ -288,6 +297,17 @@ $("tabPhoto").onclick = () => showTab("photo");
 $("tabDash").onclick = () => showTab("dash");
 $("tabRec").onclick = () => showTab("rec");
 $("tabCal").onclick = () => showTab("cal");
+
+// Settings is a page of its own: the gear (top right) opens it, the arrow goes back to the tab you were on.
+function openSettings() {
+  for (const v of ["viewPhoto", "viewDash", "viewRec", "viewCal"]) $(v).hidden = true;
+  $("tabs").hidden = true;
+  $("pageSettings").hidden = false;
+  window.scrollTo(0, 0);
+}
+const closeSettings = () => showTab(store.get("tab") || "photo");
+$("gear").onclick = () => ($("pageSettings").hidden ? openSettings() : closeSettings());
+$("settingsBack").onclick = closeSettings;
 
 // ---- photo tab ----------------------------------------------------------------------------
 // Show what lunch is planned for the chosen day (best effort; the app works without it).
@@ -411,7 +431,7 @@ const setUpload = (u) => { lastUpload = u; store.set("lastUpload", JSON.stringif
 $("send").onclick = async () => {
   if (!blob) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test($("date").value)) return say("Day must look like 2026-10-12.", "err");
-  if (!$("token").value) { $("settings").open = true; return say("Add your GitHub token in Settings first.", "err"); }
+  if (!$("token").value) { openSettings(); return say("Add your GitHub token in Settings first.", "err"); }
   $("send").disabled = true;
   say("Uploading...");
   const day = $("date").value;
@@ -943,7 +963,7 @@ async function recPoll() {
 $("recAdd").onclick = async () => {
   const email = $("recEmail").value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return recSay("That does not look like an e-mail address.", "err");
-  if (!$("token").value) { $("settings").open = true; return recSay("Add your GitHub token in Settings first.", "err"); }
+  if (!$("token").value) { openSettings(); return recSay("Add your GitHub token in Settings first.", "err"); }
   $("recAdd").disabled = true;
   recSay("Sending...");
   try {
@@ -1033,7 +1053,7 @@ $("calFileGallery").onchange = (e) => calPicked(e.target);
 
 // screenshot of a Kalorické tabulky entry -> table
 $("calPickShot").onclick = () => {
-  if (!$("token").value) { $("settings").open = true; return calSay("Add your GitHub token in Settings first.", "err"); }
+  if (!$("token").value) { openSettings(); return calSay("Add your GitHub token in Settings first.", "err"); }
   $("calFileShot").click();
 };
 $("calFileShot").onchange = async (e) => {
@@ -1069,7 +1089,7 @@ $("calFileShot").onchange = async (e) => {
 $("calSave").onclick = async () => {
   const items = calItems();
   if (!calBlob || !items.length) return;
-  if (!$("token").value) { $("settings").open = true; return calSay("Add your GitHub token in Settings first.", "err"); }
+  if (!$("token").value) { openSettings(); return calSay("Add your GitHub token in Settings first.", "err"); }
   $("calSave").disabled = true;
   calSay("Saving...");
   const id = calId();
@@ -1129,6 +1149,7 @@ loadAlerts();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkQuestions(); loadAlerts(); } });
 setInterval(() => { if (!document.hidden) { checkQuestions(); loadAlerts(); } }, 60_000);
 showTab("photo"); // the app always opens on the Photo tab
+if (!store.get("token")) openSettings(); // first start: ask for the token
 showMeal();
 </script>
 </body>
