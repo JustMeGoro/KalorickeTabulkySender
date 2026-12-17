@@ -16,7 +16,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { missingRecipients, parseRecipients } from "./recipients.mjs";
+import { loadRecipients, missingRecipients } from "./recipients.mjs";
 import * as status from "./status.mjs";
 import { closeDay, hashFile, openQuestions, readAnswers, readPortions, writePortions } from "./plan.mjs";
 
@@ -25,7 +25,7 @@ try {
 } catch {
   // .env is optional if the variables are already set in the environment
 }
-const RECIPIENTS = parseRecipients(process.env.KT_SEND_TO);
+const RECIPIENTS = await loadRecipients();
 if (!RECIPIENTS.length) {
   console.error("KT_SEND_TO is empty - put the recipients' e-mails (comma-separated) in .env");
   process.exit(1);

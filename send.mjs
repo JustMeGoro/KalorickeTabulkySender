@@ -9,7 +9,7 @@
 // who is not is reported and skipped. Who already got which day is remembered in sent.json.
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { markSent, parseRecipients, sentAt } from "./recipients.mjs";
+import { loadRecipients, markSent, sentAt } from "./recipients.mjs";
 
 try {
   process.loadEnvFile(".env");
@@ -33,7 +33,7 @@ const ktDate = `${d}.${m}.${y}`;
 
 const { KT_EMAIL, KT_PASSWORD, KT_SEND_TO } = process.env;
 if (!KT_EMAIL || !KT_PASSWORD) throw new Error("KT_EMAIL / KT_PASSWORD are missing - put them in .env");
-const RECIPIENTS = parseRecipients(KT_SEND_TO);
+const RECIPIENTS = await loadRecipients();
 if (!RECIPIENTS.length) throw new Error("KT_SEND_TO is missing - put the e-mail(s) of the receiving accounts in .env, comma-separated");
 
 // ---- tiny HTTP client with a cookie jar --------------------------------------------------

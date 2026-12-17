@@ -93,6 +93,7 @@
 <div class="tabs">
   <button id="tabPhoto" class="on">Photo</button>
   <button id="tabDash">Dashboard</button>
+  <button id="tabRec">Recipients</button>
 </div>
 
 <section id="viewPhoto">
@@ -129,6 +130,33 @@
   <div class="card">
     <h2>Recent runs</h2>
     <ul class="hist" id="hist"><li class="muted">Nothing yet.</li></ul>
+  </div>
+</section>
+
+<section id="viewRec" hidden>
+  <div class="card">
+    <h2>Who gets the lunch</h2>
+    <ul class="hist" id="recList"><li class="muted">Loading...</li></ul>
+    <div class="meta" id="recMeta"></div>
+    <button id="recCheck" class="secondary">Check connections now</button>
+  </div>
+  <div class="card">
+    <h2>Add a person</h2>
+    <label for="recEmail">Their Kalorické tabulky e-mail</label>
+    <input type="text" id="recEmail" inputmode="email" autocapitalize="off" autocomplete="off" placeholder="friend@example.com">
+    <button id="recAdd">Add</button>
+    <div id="recStatus" class="meta"></div>
+  </div>
+  <div class="card">
+    <h2>How the person connects</h2>
+    <ol class="meta" style="padding-left:18px;margin:0">
+      <li>They open Kalorické tabulky and go to <b>Nastavení → Sdílení</b>.</li>
+      <li>As the recipient they enter the e-mail of the bot account: <b id="recBot">(enter it below)</b>.</li>
+      <li>They keep <b>sdílení položek</b> ticked, so the bot may add food to their diary, and press <b>Uložit</b>.</li>
+      <li>Add their e-mail above. Within a minute or two the cloud checks it and the status turns to <b>Connected</b>. They get today's lunch right away.</li>
+    </ol>
+    <label for="recBotEmail">Bot account e-mail (kept only on this phone)</label>
+    <input type="text" id="recBotEmail" inputmode="email" autocapitalize="off" autocomplete="off">
   </div>
 </section>
 
@@ -211,6 +239,9 @@ const api = (path, opts = {}) =>
 function showTab(name) {
   $("viewPhoto").hidden = name !== "photo";
   $("viewDash").hidden = name !== "dash";
+  $("viewRec").hidden = name !== "rec";
+  $("tabRec").classList.toggle("on", name === "rec");
+  if (name === "rec") recNow(); else clearTimeout(recTimer);
   $("tabPhoto").classList.toggle("on", name === "photo");
   $("tabDash").classList.toggle("on", name === "dash");
   store.set("tab", name);
@@ -218,6 +249,7 @@ function showTab(name) {
 }
 $("tabPhoto").onclick = () => showTab("photo");
 $("tabDash").onclick = () => showTab("dash");
+$("tabRec").onclick = () => showTab("rec");
 
 // ---- photo tab ----------------------------------------------------------------------------
 // Show what lunch is planned for the chosen day (best effort; the app works without it).
@@ -792,12 +824,109 @@ if ("serviceWorker" in navigator) {
     if (e.data?.type === "open-questions") { await checkQuestions(); if (questions.length) openModal(); }
   });
 }
+// ---- recipients tab -------------------------------------------------------------------------------
+// The list is published by the cloud run (status/recipients.json, e-mails shortened). Changes go to the repo as
+// small request files; e-mails are encrypted with recipients-public.pem because the repository is public.
+let recTimer = null;
+let recFast = 0;
+const recSay = (text, cls = "") => { $("recStatus").textContent = text; $("recStatus").className = "meta " + cls; };
+$("recBotEmail").value = store.get("botEmail");
+$("recBot").textContent = store.get("botEmail") || "(enter it below)";
+$("recBotEmail").oninput = () => {
+  store.set("botEmail", $("recBotEmail").value.trim());
+  $("recBot").textContent = $("recBotEmail").value.trim() || "(enter it below)";
+};
+
+const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+async function encryptEmail(email) {
+  const res = await api("recipients-public.pem", { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+  if (!res.ok) throw new Error("recipients-public.pem is missing in the repository - the setup (keygen) has not been done yet");
+  const pem = (await res.text()).replace(/-----[^-]+-----|\s/g, "");
+  const key = await crypto.subtle.importKey("spki", Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
+  return b64(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, new TextEncoder().encode(email)));
+}
+
+async function sendRequest(request) {
+  const path = `recipients/requests/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`;
+  const res = await api(path, { method: "PUT", body: JSON.stringify({ message: "Recipients request", content: btoa(JSON.stringify(request)) }) });
+  if (!res.ok) throw new Error(`GitHub said ${res.status}: ${(await res.json().catch(() => ({}))).message ?? ""}`);
+  recFast = Date.now() + 5 * 60_000;
+  recNow();
+}
+
+const RECSTATE = {
+  connected: ["✓ Connected", "ok"],
+  waiting: ["⏳ Waiting - they have not added the bot yet", "warn"],
+  unknown: ["? Not checked yet", "muted"],
+};
+async function loadRecipients() {
+  if (!$("token").value) { $("recList").replaceChildren(el("li", "muted", "Add your GitHub token in Settings first.")); return; }
+  const [res, pending] = await Promise.all([
+    api("status/recipients.json?ref=status", { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }),
+    api("recipients/requests", { cache: "no-store" }),
+  ]);
+  const queued = pending.ok ? (await pending.json()).filter((f) => f.name.endsWith(".json")).length : 0;
+  const list = $("recList");
+  if (!res.ok) {
+    list.replaceChildren(el("li", "muted", res.status === 404 ? "Nothing published yet - press \"Check connections now\"." : `Could not load the list (GitHub said ${res.status}).`));
+  } else {
+    const data = await res.json();
+    const rows = data.people.map((p) => {
+      const li = el("li");
+      li.style.display = "flex";
+      li.style.justifyContent = "space-between";
+      li.style.alignItems = "center";
+      const left = el("div");
+      left.append(el("b", "", p.label), el("br"));
+      const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
+      left.append(el("small", cls, text));
+      const rm = el("button", "secondary", "Remove");
+      rm.style.cssText = "width:auto;margin:0;padding:6px 12px;font-size:14px";
+      rm.onclick = async () => {
+        if (!confirm(`Stop sending lunches to ${p.label}?`)) return;
+        rm.disabled = true;
+        try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); rm.disabled = false; }
+      };
+      li.append(left, rm);
+      return li;
+    });
+    list.replaceChildren(...(rows.length ? rows : [el("li", "muted", "Nobody yet.")]));
+    $("recMeta").textContent = `${data.error ? `Last check problem: ${data.error}. ` : ""}Updated ${new Date(data.updatedAt).toLocaleString()}.` + (queued ? ` ${queued} change(s) waiting for the cloud...` : "");
+    return;
+  }
+  $("recMeta").textContent = queued ? `${queued} change(s) waiting for the cloud...` : "";
+}
+function recNow() { clearTimeout(recTimer); recPoll(); }
+async function recPoll() {
+  try { await loadRecipients(); } catch (e) { $("recMeta").textContent = `Could not load: ${e.message}`; }
+  if (!$("viewRec").hidden) recTimer = setTimeout(recPoll, Date.now() < recFast ? 10_000 : 60_000);
+}
+
+$("recAdd").onclick = async () => {
+  const email = $("recEmail").value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return recSay("That does not look like an e-mail address.", "err");
+  if (!$("token").value) { $("settings").open = true; return recSay("Add your GitHub token in Settings first.", "err"); }
+  $("recAdd").disabled = true;
+  recSay("Sending...");
+  try {
+    await sendRequest({ op: "add", enc: await encryptEmail(email) });
+    $("recEmail").value = "";
+    recSay("Requested. The cloud checks the connection in a minute or two.", "ok");
+  } catch (e) {
+    recSay(e.message, "err");
+  }
+  $("recAdd").disabled = false;
+};
+$("recCheck").onclick = async () => {
+  try { await sendRequest({ op: "check" }); recSay("Check requested.", "ok"); } catch (e) { recSay(e.message, "err"); }
+};
+
 pushRefresh();
 checkQuestions();
 loadAlerts();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkQuestions(); loadAlerts(); } });
 setInterval(() => { if (!document.hidden) { checkQuestions(); loadAlerts(); } }, 60_000);
-showTab(store.get("tab") === "dash" ? "dash" : "photo");
+showTab(["dash", "rec"].includes(store.get("tab")) ? store.get("tab") : "photo");
 showMeal();
 </script>
 </body>

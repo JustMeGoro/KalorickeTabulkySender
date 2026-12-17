@@ -7,7 +7,7 @@ name: lunch
 #  - by hand from the Actions tab
 on:
   push:
-    paths: ["photos/**", "answers/**"]
+    paths: ["photos/**", "answers/**", "recipients/requests/**"]
   schedule:
     - cron: "0 5 * * 1-5"
     - cron: "0 19 * * 1-5"
@@ -25,6 +25,10 @@ on:
         description: "Text of the test notification (opens the question window)"
         type: string
         default: "Test notification - it works."
+      check_recipients:
+        description: "Check who is connected to the bot account and show it in the Recipients tab"
+        type: boolean
+        default: false
       publish_status:
         description: "Show this run on the app dashboard even if there is nothing to do"
         type: boolean
@@ -50,6 +54,7 @@ jobs:
       KT_SEND_TO: ${{ secrets.KT_SEND_TO }}
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      RECIPIENTS_PRIVATE_KEY: ${{ secrets.RECIPIENTS_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,6 +62,13 @@ jobs:
           node-version: 24
       - name: Install web-push (for the notifications)
         run: npm ci --omit=dev --no-audit --no-fund
+      # the Recipients tab of the app: applies add/remove requests and publishes who is connected
+      - name: Recipients
+        continue-on-error: true
+        if: ${{ !inputs.test_push }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node recipients-cli.mjs process ${{ (inputs.check_recipients || github.event_name == 'schedule') && '--check' || '' }}
       - name: Test notification
         if: inputs.test_push
         env:
@@ -84,6 +96,8 @@ jobs:
         run: |
           git config user.name "lunch-bot"
           git config user.email "lunch-bot@users.noreply.github.com"
+          git add -A recipients 2>/dev/null || true
+          git add recipients.enc.json 2>/dev/null || true
           git add sent.json portions.json menu.json lunches.json ingredients.json matches.json
           git diff --cached --quiet && exit 0
           git commit -m "Update lunch state"

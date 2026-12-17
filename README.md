@@ -243,3 +243,20 @@ if not, it asks you.
 when a day is deliberately redone.
 
 **Where can I see what it did?** The Dashboard in the app, or the *Actions* tab on GitHub.
+
+---
+
+## Recipients tab (add and remove people from the phone)
+
+The **Recipients** tab of the app lists who gets the lunch, whether each person is already connected to the bot
+account, and lets you add or remove people.
+
+- The app uploads small request files to `recipients/requests/`. The workflow applies them with
+  `recipients-cli.mjs process`, keeps the changes in `recipients.enc.json` and publishes the list (e-mails shortened)
+  to `status/recipients.json` on the `status` branch.
+- The effective list is the `KT_SEND_TO` secret plus the changes made in the app.
+- The repository is public, so e-mails are **encrypted** in the app with `recipients-public.pem` (RSA-OAEP) and only the
+  secret `RECIPIENTS_PRIVATE_KEY` can read them. One-time setup: `node recipients-cli.mjs keygen --set-secret`, then
+  commit `recipients-public.pem`.
+- "Connected" means the person appears in the bot account's list of connected people. A new person has to add the
+  bot's e-mail in Kalorické tabulky (Nastavení → Sdílení) first. Someone who joins does not receive earlier days.
