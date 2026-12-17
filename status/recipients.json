@@ -1,0 +1,16 @@
+{
+  "updatedAt": "2026-12-17T19:01:49.890Z",
+  "error": null,
+  "people": [
+    {
+      "id": "04cf0fa167",
+      "label": "ad*****@gmail.com",
+      "state": "connected"
+    },
+    {
+      "id": "b7bba8f4e0",
+      "label": "da*****@gmail.com",
+      "state": "connected"
+    }
+  ]
+}
