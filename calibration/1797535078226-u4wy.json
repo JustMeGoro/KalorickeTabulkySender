@@ -1,0 +1,27 @@
+{
+  "id": "1797535078226-u4wy",
+  "createdAt": "2026-12-17T19:17:58.229Z",
+  "note": "Svačina",
+  "items": [
+    {
+      "name": "Chleba sedlácký",
+      "grams": 187
+    },
+    {
+      "name": "Máslo",
+      "grams": 5
+    },
+    {
+      "name": "Sýr eidam",
+      "grams": 42
+    },
+    {
+      "name": "Okurka",
+      "grams": 23
+    },
+    {
+      "name": "Šunka",
+      "grams": 24
+    }
+  ]
+}
