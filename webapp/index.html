@@ -317,6 +317,19 @@
   </div>
 </div>
 
+<div class="modal" id="renameModal" hidden>
+  <div class="sheet">
+    <h2>Rename person</h2>
+    <small class="muted" id="renameEmail"></small>
+    <label for="renameInput">Name or nickname (leave empty to reset)</label>
+    <input type="text" id="renameInput" autocomplete="off" placeholder="e.g. Petr">
+    <div class="actions">
+      <button id="renameCancel" class="secondary">Cancel</button>
+      <button id="renameSave">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -465,7 +478,7 @@ function renderPhotoRecMode() {
   $("photoRecAll").classList.toggle("on", photoRecMode === "all");
   $("photoRecSel").classList.toggle("on", photoRecMode === "selected");
   if (photoRecMode === "selected" && photoRecTicked.size) {
-    const names = [...photoRecTicked].map((id) => recPeople.find((p) => p.id === id)?.label ?? id);
+    const names = [...photoRecTicked].map((id) => recDisplayById(id));
     $("photoRecSummary").textContent = `Selected (${names.length}): ${names.join(", ")}`;
   } else {
     $("photoRecSummary").textContent = "";
@@ -504,7 +517,9 @@ $("photoRecSel").onclick = async () => {
     cb.style.cssText = "width:18px;height:18px;margin:0;flex:none";
     cb.onchange = () => (cb.checked ? draft.add(p.id) : draft.delete(p.id));
     const info = el("div");
-    info.append(el("b", "", p.label), el("br"));
+    info.append(el("b", "", recDisplayName(p)));
+    if (recNames[p.id]) info.append(" ", el("small", "muted", `(${p.label})`));
+    info.append(el("br"));
     const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
     info.append(el("small", cls, text));
     lab.append(cb, info);
@@ -1169,6 +1184,70 @@ const RECSTATE = {
   waiting: ["⏳ Waiting - they have not added the bot yet", "warn"],
   unknown: ["? Not checked yet", "muted"],
 };
+let recNames = {};
+try { recNames = JSON.parse(store.get("recNames") || "{}"); } catch {}
+const recDisplayName = (p) => (p ? (recNames[p.id] || p.label) : "");
+const recDisplayById = (id, list = recPeople) => recNames[id] || list.find((p) => p.id === id)?.label || id;
+let renameTarget = null;
+function openRenameModal(p) {
+  renameTarget = p;
+  $("renameEmail").textContent = p.label;
+  $("renameInput").value = recNames[p.id] ?? "";
+  $("renameModal").hidden = false;
+  setTimeout(() => $("renameInput").focus(), 60);
+}
+function saveRename() {
+  if (!renameTarget) return;
+  const val = $("renameInput").value.trim();
+  if (val) recNames[renameTarget.id] = val;
+  else delete recNames[renameTarget.id];
+  store.set("recNames", JSON.stringify(recNames));
+  $("renameModal").hidden = true;
+  renameTarget = null;
+  renderRecipientsList();
+  renderPhotoRecMode();
+}
+$("renameSave").onclick = saveRename;
+$("renameInput").onkeydown = (e) => { if (e.key === "Enter") saveRename(); };
+$("renameCancel").onclick = () => { $("renameModal").hidden = true; renameTarget = null; };
+$("renameModal").onclick = (e) => { if (e.target === $("renameModal")) { $("renameModal").hidden = true; renameTarget = null; } };
+
+function renderRecipientsList() {
+  const list = $("recList");
+  const rows = recPeople.map((p) => {
+    const li = el("li");
+    li.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px";
+    const left = el("div");
+    left.style.minWidth = "0";
+    left.append(el("b", "", recDisplayName(p)));
+    if (recNames[p.id]) left.append(" ", el("small", "muted", `(${p.label})`));
+    left.append(el("br"));
+    const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
+    left.append(el("small", cls, text));
+    const btns = el("div");
+    btns.style.cssText = "display:flex;gap:6px;flex:none;align-items:center";
+    const edit = el("button", "secondary", "✎");
+    edit.type = "button";
+    edit.title = "Rename";
+    edit.setAttribute("aria-label", `Rename ${recDisplayName(p)}`);
+    edit.style.cssText = "width:auto;margin:0;padding:6px 10px;font-size:15px";
+    edit.onclick = () => openRenameModal(p);
+    const rm = el("button", "secondary", "Remove");
+    rm.type = "button";
+    rm.style.cssText = "width:auto;margin:0;padding:6px 12px;font-size:14px";
+    rm.onclick = async () => {
+      if (!confirm(`Stop sending lunches to ${recDisplayName(p)}?`)) return;
+      await withBusy(rm, "Removing...", async () => {
+        try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); }
+      });
+    };
+    btns.append(edit, rm);
+    li.append(left, btns);
+    return li;
+  });
+  list.replaceChildren(...(rows.length ? rows : [el("li", "muted", "Nobody yet.")]));
+}
+
 async function loadRecipients() {
   if (!$("token").value) { $("recList").replaceChildren(el("li", "muted", "Add your GitHub token in Settings first.")); return; }
   const [res, pending] = await Promise.all([
@@ -1182,27 +1261,8 @@ async function loadRecipients() {
   } else {
     const data = await res.json();
     recPeople = data.people;
-    const rows = data.people.map((p) => {
-      const li = el("li");
-      li.style.display = "flex";
-      li.style.justifyContent = "space-between";
-      li.style.alignItems = "center";
-      const left = el("div");
-      left.append(el("b", "", p.label), el("br"));
-      const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
-      left.append(el("small", cls, text));
-      const rm = el("button", "secondary", "Remove");
-      rm.style.cssText = "width:auto;margin:0;padding:6px 12px;font-size:14px";
-      rm.onclick = async () => {
-        if (!confirm(`Stop sending lunches to ${p.label}?`)) return;
-        await withBusy(rm, "Removing...", async () => {
-          try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); }
-        });
-      };
-      li.append(left, rm);
-      return li;
-    });
-    list.replaceChildren(...(rows.length ? rows : [el("li", "muted", "Nobody yet.")]));
+    renderRecipientsList();
+    renderPhotoRecMode();
     const t = data.test;
     if (recTestPendingAt && ((t?.at && new Date(t.at).getTime() >= recTestPendingAt - 10_000) || Date.now() - recTestPendingAt > 5 * 60_000)) {
       recTestPendingAt = 0;
@@ -1210,7 +1270,7 @@ async function loadRecipients() {
     if (recTestPendingAt) {
       recTestSay("Sending test food in the cloud (1-2 min)...", "", true);
     } else if (t) {
-      recTestSay(`Last test (${new Date(t.at).toLocaleString()}): ` + t.results.map((r) => `${data.people.find((p) => p.id === r.id)?.label ?? r.id} - ${r.ok ? "sent" : "failed: " + r.message}`).join("; "));
+      recTestSay(`Last test (${new Date(t.at).toLocaleString()}): ` + t.results.map((r) => `${recDisplayById(r.id, data.people)} - ${r.ok ? "sent" : "failed: " + r.message}`).join("; "));
     } else {
       recTestSay("");
     }
@@ -1242,7 +1302,9 @@ function openTestModal() {
     cb.style.cssText = "width:18px;height:18px;margin:0;flex:none";
     cb.onchange = () => (cb.checked ? recTicked.add(p.id) : recTicked.delete(p.id));
     const info = el("div");
-    info.append(el("b", "", p.label), el("br"));
+    info.append(el("b", "", recDisplayName(p)));
+    if (recNames[p.id]) info.append(" ", el("small", "muted", `(${p.label})`));
+    info.append(el("br"));
     const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
     info.append(el("small", cls, text));
     lab.append(cb, info);
