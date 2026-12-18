@@ -25,9 +25,27 @@
   .seg { display:flex; gap:8px; }
   .seg button { margin:0; padding:10px 8px; font-size:14px; flex:1; }
   .seg button:not(.on) { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button, summary { -webkit-tap-highlight-color:transparent; cursor:pointer; transition:transform .08s ease, background-color .12s ease, border-color .12s ease, filter .12s ease; }
   button { width:100%; padding:14px; font-size:17px; border:0; border-radius:10px; background:var(--accent); color:#fff; margin-top:12px; }
   button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  button:disabled { opacity:.5; }
+  button:not(:disabled):active { transform:scale(.975); }
+  button:not(.secondary):not(.pickbtn):not(.mealopt):not(:disabled):active { filter:brightness(.9); }
+  button.secondary:not(:disabled):active, .seg button:not(.on):active, .tabs button:not(.on):active { background:rgba(85,139,47,.14); }
+  button:disabled { opacity:.5; cursor:default; }
+  .pickbtn { width:100%; margin:0; padding:10px 12px; border-radius:10px; border:1px solid var(--muted); background:var(--bg); color:var(--fg); display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; font-size:15px; }
+  .pickbtn:active { background:#e8f5e0; border-color:var(--accent); }
+  .picktxt { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+  .picktxt b { font-size:15px; color:var(--fg); }
+  .picktxt small { font-size:13px; color:var(--muted); font-weight:400; line-height:1.3; }
+  .pickbtn .chev { font-size:18px; color:var(--accent); flex:none; }
+  .meallist { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .mealopt { width:100%; margin:0; padding:12px 14px; border-radius:12px; border:1.5px solid #dcedc8; background:var(--bg); color:var(--fg); display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; font-size:15px; }
+  .mealopt.on { border-color:var(--accent); background:var(--card); }
+  .mealopt:active { background:#e2f0d4; border-color:var(--accent); }
+  .mealopt .chk { width:22px; height:22px; border-radius:50%; border:1.5px solid #c5d9b0; display:flex; align-items:center; justify-content:center; flex:none; font-size:13px; font-weight:700; color:#fff; }
+  .mealopt.on .chk { background:var(--accent); border-color:var(--accent); }
+  @keyframes sheetUp { from { transform:translateY(18px); opacity:.7; } to { transform:none; opacity:1; } }
+  .modal .sheet { animation:sheetUp .16s ease-out; }
   img { width:100%; border-radius:10px; margin-top:12px; display:block; }
   #meal { font-weight:600; }
   #status { margin-top:12px; min-height:1.4em; }
@@ -123,12 +141,14 @@
       <input type="text" id="date" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off">
       <button id="next" class="secondary" aria-label="Next day">&gt;</button>
     </div>
-    <label for="mealSelect">Lunch</label>
-    <select id="mealSelect">
-      <option value="Oběd 1">Oběd 1</option>
-      <option value="Oběd 2">Oběd 2</option>
-    </select>
-    <div id="meal" class="meta"></div>
+    <label>Lunch</label>
+    <button type="button" id="mealBtn" class="pickbtn">
+      <span class="picktxt">
+        <b id="mealBtnSlot">Oběd 1</b>
+        <small id="meal"></small>
+      </span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
     <label>Send to</label>
     <div class="seg">
       <button type="button" id="photoRecAll" class="on">All recipients</button>
@@ -288,6 +308,15 @@
   </div>
 </div>
 
+<div class="modal" id="mealModal" hidden>
+  <div class="sheet">
+    <h2>Choose lunch</h2>
+    <small class="muted" id="mealModalDay"></small>
+    <div id="mealList" class="meallist"></div>
+    <button id="mealCancel" class="secondary">Cancel</button>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -371,14 +400,44 @@ $("settingsBack").onclick = closeSettings;
 // ---- photo tab ----------------------------------------------------------------------------
 // Show what lunches are planned for the chosen day (best effort; the app works without it).
 let dayMeals = []; // [{ slot, name }]
+let selectedSlot = "Oběd 1";
+const mealOptions = () => (dayMeals.length ? dayMeals : [{ slot: "Oběd 1", name: "" }, { slot: "Oběd 2", name: "" }]);
 function updateMealLabel() {
-  const chosen = dayMeals.find((m) => m.slot === $("mealSelect").value);
+  const chosen = dayMeals.find((m) => m.slot === selectedSlot);
+  $("mealBtnSlot").textContent = selectedSlot;
   $("meal").textContent = chosen ? chosen.name : (dayMeals.length ? "" : "No lunch planned for this day");
 }
+function openMealModal() {
+  $("mealModalDay").textContent = $("date").value;
+  const rows = mealOptions().map((m) => {
+    const btn = el("button", "mealopt" + (m.slot === selectedSlot ? " on" : ""));
+    btn.type = "button";
+    const txt = el("span", "picktxt");
+    txt.append(el("b", "", m.slot), el("small", "", m.name || "Menu not loaded"));
+    const chk = el("span", "chk", m.slot === selectedSlot ? "✓" : "");
+    btn.append(txt, chk);
+    btn.onclick = () => {
+      selectedSlot = m.slot;
+      updateMealLabel();
+      for (const b of $("mealList").children) {
+        b.classList.toggle("on", b === btn);
+        b.querySelector(".chk").textContent = b === btn ? "✓" : "";
+      }
+      setTimeout(() => { $("mealModal").hidden = true; }, 120);
+    };
+    return btn;
+  });
+  $("mealList").replaceChildren(...rows);
+  $("mealModal").hidden = false;
+}
+$("mealBtn").onclick = openMealModal;
+$("mealCancel").onclick = () => { $("mealModal").hidden = true; };
+$("mealModal").onclick = (e) => { if (e.target === $("mealModal")) $("mealModal").hidden = true; };
+
 async function showMeal() {
   $("meal").textContent = "";
   dayMeals = [];
-  if (!$("token").value) return;
+  if (!$("token").value) { updateMealLabel(); return; }
   try {
     const res = await api("menu.json", { headers: { Accept: "application/vnd.github.raw+json" } });
     if (res.ok) {
@@ -393,19 +452,11 @@ async function showMeal() {
         if (lunch) dayMeals = [{ slot: lunch.slot || "Oběd 1", name: lunch.name }];
       }
     }
-    const prev = $("mealSelect").value;
-    const opts = (dayMeals.length ? dayMeals : [{ slot: "Oběd 1", name: "" }, { slot: "Oběd 2", name: "" }]).map((m) => {
-      const o = document.createElement("option");
-      o.value = m.slot;
-      o.textContent = m.name ? `${m.slot}: ${m.name}` : m.slot;
-      return o;
-    });
-    $("mealSelect").replaceChildren(...opts);
-    if (opts.some((o) => o.value === prev)) $("mealSelect").value = prev;
+    const opts = mealOptions();
+    if (!opts.some((o) => o.slot === selectedSlot)) selectedSlot = opts[0].slot;
     updateMealLabel();
   } catch {}
 }
-$("mealSelect").onchange = updateMealLabel;
 
 // Recipients mode for the photo upload ("all" or "selected", modal opens only when clicking "Only selected").
 let photoRecMode = "all";
@@ -589,7 +640,7 @@ $("send").onclick = async () => {
   setLoading($("send"), "Uploading...");
   say("Uploading...", "", true);
   const day = $("date").value;
-  const slot = $("mealSelect").value || "Oběd 1";
+  const slot = selectedSlot || "Oběd 1";
   const slotNum = (slot.match(/\d+/) ?? ["1"])[0];
   const key = `${day}-${slotNum}`;
   const chosenMeal = dayMeals.find((m) => m.slot === slot)?.name ?? null;
