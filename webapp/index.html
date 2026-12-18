@@ -474,6 +474,9 @@ function renderPhotoRecMode() {
 $("photoRecAll").onclick = () => { photoRecMode = "all"; renderPhotoRecMode(); };
 $("photoRecSel").onclick = async () => {
   if (!$("token").value) { openSettings(); return say("Add your GitHub token in Settings first.", "err"); }
+  $("photoRecAll").classList.remove("on");
+  $("photoRecSel").classList.add("on");
+  await new Promise((r) => setTimeout(r, 110));
   $("photoRecModalStatus").textContent = "";
   $("photoRecModalStatus").className = "meta";
   $("photoRecModal").hidden = false;
