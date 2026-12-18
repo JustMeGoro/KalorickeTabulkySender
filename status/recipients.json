@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T10:16:32.250Z",
+  "updatedAt": "2026-12-18T10:19:20.231Z",
   "error": null,
   "test": {
     "at": "2026-12-18T10:16:31.703Z",
@@ -25,7 +25,7 @@
     {
       "id": "1c809a8461",
       "label": "pa*****@rychvald.com",
-      "state": "waiting"
+      "state": "connected"
     },
     {
       "id": "723e8947ad",
