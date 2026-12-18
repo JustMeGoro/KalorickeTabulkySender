@@ -24,14 +24,15 @@
   input[type=text], input[type=password], input[type=date], select { width:100%; padding:10px; font-size:16px; border-radius:8px; border:1px solid var(--muted); background:var(--bg); color:var(--fg); }
   .seg { display:flex; gap:8px; }
   .seg button { margin:0; padding:10px 8px; font-size:14px; flex:1; }
-  .seg button:not(.on) { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  button, summary { -webkit-tap-highlight-color:transparent; cursor:pointer; transition:transform .08s ease, background-color .12s ease, border-color .12s ease, filter .12s ease; }
+  button, summary { -webkit-tap-highlight-color:transparent; user-select:none; cursor:pointer; transition:transform .08s ease; }
   button { width:100%; padding:14px; font-size:17px; border:0; border-radius:10px; background:var(--accent); color:#fff; margin-top:12px; }
   button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
   button:not(:disabled):active { transform:scale(.975); }
-  button:not(.secondary):not(.pickbtn):not(.mealopt):not(:disabled):active { filter:brightness(.9); }
-  button.secondary:not(:disabled):active, .seg button:not(.on):active, .tabs button:not(.on):active { background:rgba(85,139,47,.14); }
+  :where(button:not(.secondary):not(.pickbtn):not(.mealopt):not(:disabled)):active { background:#467426; }
+  button.secondary:not(:disabled):active { background:rgba(85,139,47,.14); }
   button:disabled { opacity:.5; cursor:default; }
+  .seg button:not(.on) { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .seg button:not(.on):active { background:rgba(85,139,47,.14); }
   .pickbtn { width:100%; margin:0; padding:10px 12px; border-radius:10px; border:1px solid var(--muted); background:var(--bg); color:var(--fg); display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; font-size:15px; }
   .pickbtn:active { background:#e8f5e0; border-color:var(--accent); }
   .picktxt { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
@@ -66,6 +67,7 @@
   .calmacros input { padding:6px; font-size:14px; min-width:0; }
   .calmacros label { margin:0 0 2px; font-size:11px; }
   .tabs button:not(.on) { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .tabs button:not(.on):active { background:rgba(85,139,47,.14); }
 
   .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#fff; background:var(--muted); }
   .badge.running { background:var(--accent); } .badge.success { background:var(--ok); } .badge.failed { background:var(--err); }
