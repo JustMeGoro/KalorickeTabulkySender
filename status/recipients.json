@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17T22:36:32.285Z",
+  "updatedAt": "2026-12-18T07:43:17.576Z",
   "error": null,
   "people": [
     {
@@ -11,6 +11,11 @@
       "id": "b7bba8f4e0",
       "label": "da*****@gmail.com",
       "state": "connected"
+    },
+    {
+      "id": "1c809a8461",
+      "label": "pa*****@rychvald.com",
+      "state": "waiting"
     }
   ]
 }
