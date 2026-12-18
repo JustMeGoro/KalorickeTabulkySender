@@ -182,8 +182,8 @@
     <ul class="hist" id="recList"><li class="muted"><span class="spinner"></span>Loading...</li></ul>
     <div class="meta" id="recMeta"></div>
     <button id="recCheck" class="secondary">Check connections now</button>
-    <button id="recTest" class="secondary">Send test food to ticked people</button>
-    <div class="meta" id="recTestMeta">Tick people in the list. They get a harmless test item (tea, 0 kcal) in their Snídaně.</div>
+    <button id="recTest" class="secondary">Send test food</button>
+    <div class="meta" id="recTestMeta"></div>
   </div>
   <div class="card">
     <h2>Add a person</h2>
@@ -245,6 +245,19 @@
     </div>
     <div id="mStatus"></div>
     <button id="mClose" class="secondary">Later</button>
+  </div>
+</div>
+
+<div class="modal" id="testModal" hidden>
+  <div class="sheet">
+    <h2>Send test food</h2>
+    <small class="muted">Pick who should get a harmless test item (tea, 0 kcal) in their Snídaně.</small>
+    <ul class="hist" id="testList" style="margin-top:10px"></ul>
+    <div id="testModalStatus" class="meta"></div>
+    <div class="actions">
+      <button id="testCancel" class="secondary">Cancel</button>
+      <button id="testSend">Send</button>
+    </div>
   </div>
 </div>
 
@@ -910,6 +923,7 @@ if ("serviceWorker" in navigator) {
 let recTimer = null;
 let recFast = 0;
 let recTestPendingAt = 0;
+let recPeople = [];
 const recTicked = new Set();
 const recSay = (text, cls = "", busy = false) => {
   if (busy) setLoading($("recStatus"), text, "meta " + cls);
@@ -970,21 +984,13 @@ async function loadRecipients() {
     list.replaceChildren(el("li", "muted", res.status === 404 ? "Nothing published yet - press \"Check connections now\"." : `Could not load the list (GitHub said ${res.status}).`));
   } else {
     const data = await res.json();
+    recPeople = data.people;
     const rows = data.people.map((p) => {
       const li = el("li");
       li.style.display = "flex";
       li.style.justifyContent = "space-between";
       li.style.alignItems = "center";
-      const cb = el("input");
-      cb.type = "checkbox";
-      cb.checked = recTicked.has(p.id);
-      cb.style.cssText = "width:auto;margin:0 10px 0 0";
-      cb.onchange = () => (cb.checked ? recTicked.add(p.id) : recTicked.delete(p.id));
-      const lead = el("div");
-      lead.style.cssText = "display:flex;align-items:center";
-      const left0 = el("div");
-      lead.append(cb, left0);
-      const left = left0;
+      const left = el("div");
       left.append(el("b", "", p.label), el("br"));
       const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
       left.append(el("small", cls, text));
@@ -996,7 +1002,7 @@ async function loadRecipients() {
           try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); }
         });
       };
-      li.append(lead, rm);
+      li.append(left, rm);
       return li;
     });
     list.replaceChildren(...(rows.length ? rows : [el("li", "muted", "Nobody yet.")]));
@@ -1009,7 +1015,7 @@ async function loadRecipients() {
     } else if (t) {
       recTestSay(`Last test (${new Date(t.at).toLocaleString()}): ` + t.results.map((r) => `${data.people.find((p) => p.id === r.id)?.label ?? r.id} - ${r.ok ? "sent" : "failed: " + r.message}`).join("; "));
     } else {
-      recTestSay("Tick people in the list. They get a harmless test item (tea, 0 kcal) in their Snídaně.");
+      recTestSay("");
     }
     const baseMeta = `${data.error ? `Last check problem: ${data.error}. ` : ""}Updated ${new Date(data.updatedAt).toLocaleString()}.`;
     if (queued) setLoading($("recMeta"), `${queued} change(s) waiting for the cloud... (${baseMeta})`, "meta");
@@ -1026,17 +1032,50 @@ async function recPoll() {
   if (!$("viewRec").hidden && !document.hidden) recTimer = setTimeout(recPoll, Date.now() < recFast ? 10_000 : 60_000);
 }
 
-$("recTest").onclick = async () => {
-  if (!recTicked.size) return recTestSay("Tick at least one person first.", "err");
+function openTestModal() {
   if (!$("token").value) { openSettings(); return recTestSay("Add your GitHub token in Settings first.", "err"); }
-  await withBusy($("recTest"), "Sending...", async () => {
-    recTestSay("Sending request...", "", true);
+  if (!recPeople.length) return recTestSay("No recipients loaded yet.", "err");
+  const rows = recPeople.map((p) => {
+    const li = el("li");
+    const lab = el("label");
+    lab.style.cssText = "display:flex;align-items:center;gap:10px;margin:0;padding:4px 0;color:var(--fg);cursor:pointer";
+    const cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = recTicked.has(p.id);
+    cb.style.cssText = "width:18px;height:18px;margin:0;flex:none";
+    cb.onchange = () => (cb.checked ? recTicked.add(p.id) : recTicked.delete(p.id));
+    const info = el("div");
+    info.append(el("b", "", p.label), el("br"));
+    const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
+    info.append(el("small", cls, text));
+    lab.append(cb, info);
+    li.append(lab);
+    return li;
+  });
+  $("testList").replaceChildren(...rows);
+  $("testModalStatus").textContent = "";
+  $("testModalStatus").className = "meta";
+  $("testModal").hidden = false;
+}
+$("recTest").onclick = openTestModal;
+$("testCancel").onclick = () => { $("testModal").hidden = true; };
+$("testModal").onclick = (e) => { if (e.target === $("testModal")) $("testModal").hidden = true; };
+$("testSend").onclick = async () => {
+  if (!recTicked.size) {
+    $("testModalStatus").textContent = "Tick at least one person first.";
+    $("testModalStatus").className = "meta err";
+    return;
+  }
+  await withBusy($("testSend"), "Sending...", async () => {
+    setLoading($("testModalStatus"), "Sending request...", "meta");
     try {
       await sendRequest({ op: "test", ids: [...recTicked] });
       recTestPendingAt = Date.now();
+      $("testModal").hidden = true;
       recTestSay("Sending test food in the cloud (1-2 min)...", "", true);
     } catch (e) {
-      recTestSay(e.message, "err");
+      $("testModalStatus").textContent = e.message;
+      $("testModalStatus").className = "meta err";
     }
   });
 };
