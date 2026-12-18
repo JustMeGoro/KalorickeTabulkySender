@@ -90,7 +90,7 @@
   .top h1 { margin:8px 0 12px; }
   #gear, #settingsBack { width:auto; margin:0; padding:4px 10px; background:transparent; color:var(--accent); border:0; font-size:24px; line-height:1; }
   .sethead { display:flex; align-items:center; gap:6px; margin-bottom:6px; } .sethead h2 { margin:0; }
-  #histBox summary { color:var(--fg); font-size:15px; }
+  details.card summary { color:var(--fg); font-size:15px; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -192,9 +192,9 @@
     <button id="recAdd">Add</button>
     <div id="recStatus" class="meta"></div>
   </div>
-  <div class="card">
-    <h2>How the person connects</h2>
-    <ol class="meta" style="padding-left:18px;margin:0">
+  <details class="card" id="recHowBox">
+    <summary><b>How the person connects</b></summary>
+    <ol class="meta" style="padding-left:18px;margin:10px 0 0">
       <li>They need an account in Kalorické tabulky (the e-mail they register with is the one you add above).</li>
       <li>In their app they mark any food (for example a breakfast), tap <b>Přidat</b>, enter the e-mail of the bot account: <b id="recBot">(enter it below)</b>, and send it. This connects them with the bot.</li>
       <li>Add their e-mail above. Within a minute or two the cloud checks it and the status turns to <b>Connected</b>.</li>
@@ -202,7 +202,7 @@
     </ol>
     <label for="recBotEmail">Bot account e-mail (kept only on this phone)</label>
     <input type="text" id="recBotEmail" inputmode="email" autocapitalize="off" autocomplete="off">
-  </div>
+  </details>
 </section>
 
 <section class="card" id="pageSettings" hidden>
