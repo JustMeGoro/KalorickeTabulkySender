@@ -8,14 +8,43 @@
 //
 // An extra seen with confidence is added by itself; an unsure one is only added when the user says "add".
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 
 const readJson = (path, fallback) => readFile(path, "utf8").then(JSON.parse, () => fallback);
 
 export const readPortions = () => readJson("portions.json", {});
 export const writePortions = (all) => writeFile("portions.json", JSON.stringify(all, null, 2) + "\n", "utf8");
-export const readAnswers = (date) => readJson(`answers/${date}.json`, null);
+export const readAnswers = (key) => readJson(`answers/${key}.json`, null);
+export const readPhotoMeta = (key) => readJson(`photos/${key}.json`, null);
 export const hashFile = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+
+// Finds the meal for a day and optional slot ("Oběd 1", "Oběd 2", ...) from menu.json, falling back to lunches.json.
+export async function findMeal(date, slot = null) {
+  if (slot) {
+    const menu = await readJson("menu.json", null);
+    const day = menu?.days?.find((d) => d.date === date);
+    const found = day?.meals?.find((m) => m.type === "main" && m.slot === slot);
+    if (found) return { date, slot: found.slot, name: found.name };
+  }
+  const lunches = await readJson("lunches.json", []);
+  return lunches.find((l) => l.date === date) ?? null;
+}
+
+// Lists all uploaded lunch photos for one day: photos/<date>-1.jpg, photos/<date>-2.jpg, or legacy photos/<date>.jpg.
+export async function listDayPhotos(date) {
+  const names = (await readdir("photos").catch(() => [])).filter((n) => n.endsWith(".jpg")).sort();
+  const out = [];
+  for (const name of names) {
+    if (name !== `${date}.jpg` && !name.startsWith(`${date}-`)) continue;
+    const key = name.slice(0, -4);
+    const meta = await readPhotoMeta(key);
+    const suffix = key.length > date.length ? key.slice(date.length + 1) : null;
+    const slot = meta?.slot ?? (suffix && /^\d+$/.test(suffix) ? `Oběd ${suffix}` : null);
+    const recipients = Array.isArray(meta?.recipients) ? meta.recipients : "all";
+    out.push({ key, date, slot, meal: meta?.meal ?? null, recipients });
+  }
+  return out;
+}
 
 // Extras the user still has to decide about (unsure ones without an answer).
 export function openQuestions(entry, answers) {

@@ -11,29 +11,35 @@
 import { readFile } from "node:fs/promises";
 import { generateJson } from "./gemini.mjs";
 import { loadCalibrations, pickReferences, referenceIntro } from "./calibration.mjs";
-import { hashFile, readPortions, writePortions } from "./plan.mjs";
+import { findMeal, hashFile, readPhotoMeta, readPortions, writePortions } from "./plan.mjs";
 
 const args = process.argv.slice(2);
-const isoDate = args[args.indexOf("--date") + 1];
+const argValue = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const isoDate = argValue("--date");
+const key = argValue("--key") ?? isoDate;
 const FORCE = args.includes("--force");
 if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate ?? "")) {
-  console.error("Usage: node portion.mjs --date YYYY-MM-DD [--force]");
+  console.error("Usage: node portion.mjs --date YYYY-MM-DD [--key KEY] [--slot \"Oběd 1\"] [--force]");
   process.exit(1);
 }
 
-const lunches = JSON.parse(await readFile("lunches.json", "utf8"));
-const lunch = lunches.find((l) => l.date === isoDate);
-if (!lunch) throw new Error(`No lunch for ${isoDate} in lunches.json`);
+const meta = await readPhotoMeta(key);
+const slot = argValue("--slot") ?? meta?.slot ?? null;
+const lunch = await findMeal(isoDate, slot);
+if (!lunch) throw new Error(`No lunch for ${isoDate}${slot ? ` (${slot})` : ""} in menu.json / lunches.json`);
 const estimate = JSON.parse(await readFile("ingredients.json", "utf8")).meals[lunch.name];
 if (!estimate) throw new Error(`No ingredients for "${lunch.name}" - run node ingredients.mjs`);
 
-const photo = await readFile(`photos/${isoDate}.jpg`).catch(() => null);
-if (!photo) throw new Error(`photos/${isoDate}.jpg not found`);
+const photo = await readFile(`photos/${key}.jpg`).catch(() => null);
+if (!photo) throw new Error(`photos/${key}.jpg not found`);
 
 const portions = await readPortions();
 const photoHash = hashFile(photo);
-if (!FORCE && portions[isoDate]?.photoHash === photoHash && portions[isoDate]?.meal === lunch.name) {
-  console.log(`${isoDate}: this photo was already processed - keeping the portions.`);
+if (!FORCE && portions[key]?.photoHash === photoHash && portions[key]?.meal === lunch.name) {
+  console.log(`${key}: this photo was already processed - keeping the portions.`);
   process.exit(0);
 }
 
@@ -117,6 +123,6 @@ for (const x of answer.extras ?? []) {
 }
 if (!extras.length) console.log("  no extra food seen");
 
-portions[isoDate] = { meal: lunch.name, photoHash, createdAt: new Date().toISOString(), items, extras };
+portions[key] = { meal: lunch.name, slot: lunch.slot ?? slot, photoHash, createdAt: new Date().toISOString(), items, extras };
 await writePortions(portions);
 console.log("Saved portions.json");

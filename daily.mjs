@@ -16,9 +16,9 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { loadRecipients, missingRecipients } from "./recipients.mjs";
+import { loadRecipients, missingRecipients, recipientId } from "./recipients.mjs";
 import * as status from "./status.mjs";
-import { closeDay, hashFile, openQuestions, readAnswers, readPortions, writePortions } from "./plan.mjs";
+import { closeDay, hashFile, listDayPhotos, openQuestions, readAnswers, readPortions, writePortions } from "./plan.mjs";
 
 try {
   process.loadEnvFile(".env");
@@ -129,105 +129,130 @@ for (const d of wanted) {
   else if (sent[d]) out(`${d}: still to send to ${missingRecipients(sent[d], RECIPIENTS).join(", ")}`);
 }
 
-// Photo mode: a day is only sent once its lunch photo (photos/<date>.jpg, uploaded from the phone) exists.
-// Without it the day waits until the cutoff hour of that day (then the plain estimate is sent), and a
-// day that is already over is sent with the estimate right away. Future days always wait.
-const hasPhoto = (d) => existsSync(`photos/${d}.jpg`);
+// Photo mode: a day is sent once a lunch photo (photos/<date>-1.jpg, photos/<date>-2.jpg, or legacy photos/<date>.jpg)
+// exists for it. Each photo can target all recipients or a chosen subset (photos/<key>.json).
+// Without a photo the remaining unsent recipients wait until CUTOFF_HOUR (default 20), then get the default estimate.
 const today = iso(new Date());
 const cutoffHour = Number(process.env.CUTOFF_HOUR ?? 20);
-const ready = (d) => {
-  if (!PHOTOS) return true;
-  if (hasPhoto(d)) return true;
-  if (d < today) return true;
-  if (d === today && new Date().getHours() >= cutoffHour) return true;
-  return false;
-};
-let todo = pending.filter(ready);
+const pastCutoff = (d) => d < today || (d === today && new Date().getHours() >= cutoffHour);
 const beforeCutoff = (d) => d === today && new Date().getHours() < cutoffHour;
 
-// Days whose photo was already analysed and still wait for the user to answer "is this part of your lunch?"
-// stay on hold until they answer (or the cutoff hour passes). They do not start a new dashboard run.
+const portionsNow = PHOTOS ? await readPortions() : {};
+const todoTasks = [];
 const onHold = [];
-if (PHOTOS) {
-  const portionsNow = await readPortions();
-  for (const d of [...todo]) {
-    const entry = portionsNow[d];
-    if (!entry || !hasPhoto(d) || !beforeCutoff(d)) continue;
-    const same = entry.photoHash === hashFile(await readFile(`photos/${d}.jpg`));
-    if (same && openQuestions(entry, await readAnswers(d)).length) {
-      onHold.push(d);
-      todo = todo.filter((x) => x !== d);
-      out(`${d}: waiting for your answer in the app (${openQuestions(entry, await readAnswers(d)).map((e) => e.name).join(", ")})`);
+const activeDays = new Set();
+
+for (const d of pending) {
+  const dayPhotos = PHOTOS ? await listDayPhotos(d) : [];
+  const covered = new Set();
+
+  for (const p of dayPhotos) {
+    const targets = p.recipients === "all" ? RECIPIENTS : RECIPIENTS.filter((r) => p.recipients.includes(recipientId(r)));
+    const missing = missingRecipients(sent[d], targets);
+    if (!missing.length) continue;
+
+    const entry = portionsNow[p.key];
+    if (entry && beforeCutoff(d)) {
+      const same = entry.photoHash === hashFile(await readFile(`photos/${p.key}.jpg`));
+      const open = same ? openQuestions(entry, await readAnswers(p.key)) : [];
+      if (open.length) {
+        onHold.push(p.slot ? `${d} (${p.slot})` : d);
+        out(`${p.key}: waiting for your answer in the app (${open.map((e) => e.name).join(", ")})`);
+        for (const r of missing) covered.add(r);
+        continue;
+      }
+    }
+
+    todoTasks.push({ date: d, key: p.key, slot: p.slot, recipients: p.recipients, hasPhoto: true });
+    activeDays.add(d);
+    for (const r of missing) covered.add(r);
+  }
+
+  if (!PHOTOS || pastCutoff(d)) {
+    const uncovered = missingRecipients(sent[d], RECIPIENTS).filter((r) => !covered.has(r));
+    if (uncovered.length) {
+      todoTasks.push({ date: d, key: d, slot: null, recipients: uncovered.map(recipientId), hasPhoto: false });
+      activeDays.add(d);
     }
   }
 }
+
 if (PHOTOS) {
   for (const d of pending) {
-    if (todo.includes(d)) {
-      out(`${d}: ${hasPhoto(d) ? "photo found" : "no photo, sending the estimate"}`);
-      status.phase("photo", hasPhoto(d) ? "Lunch photo received" : "No photo - using the estimate", "done", "", d);
-    } else if (!onHold.includes(d)) {
+    const dayTasks = todoTasks.filter((t) => t.date === d);
+    if (dayTasks.length) {
+      const anyPhoto = dayTasks.some((t) => t.hasPhoto);
+      const labels = dayTasks.map((t) => t.slot ?? (t.hasPhoto ? "photo" : "estimate")).join(", ");
+      out(`${d}: ${anyPhoto ? `photo found (${labels})` : "no photo, sending the estimate"}`);
+      status.phase("photo", anyPhoto ? "Lunch photo received" : "No photo - using the estimate", "done", "", d);
+    } else if (!onHold.some((h) => h.startsWith(d))) {
       out(`${d}: waiting for the lunch photo${d === today ? ` (estimate is sent at ${cutoffHour}:00 without it)` : ""}`);
     }
   }
 }
 // Real work starts now: from here on the dashboard follows this run.
-if (todo.length > 0) status.publish();
+if (todoTasks.length > 0) status.publish();
 
 // Break the lunches down into ingredients as soon as they are known, even for days still waiting.
-const prepare = PHOTOS ? pending : todo;
+const prepare = PHOTOS ? pending : [...activeDays];
 if (prepare.length > 0) {
   await step("Ingredients (Gemini)", "ingredients.mjs", [], { phase: "ingredients", label: "Splitting the lunches into ingredients" });
   await step("Match to Kalorické tabulky", "match.mjs", [], { phase: "match", label: "Matching ingredients to foods" });
 }
-if (todo.length === 0) {
+if (todoTasks.length === 0) {
   out("\nNothing to do.");
-  const waiting = pending.filter((d) => !todo.includes(d) && !onHold.includes(d));
+  const waiting = pending.filter((d) => !activeDays.has(d) && !onHold.some((h) => h.startsWith(d)));
   const notes = [waiting.length && `Waiting for the lunch photo: ${waiting.join(", ")}`, onHold.length && `Waiting for your answer: ${onHold.join(", ")}`].filter(Boolean);
   await finishRun("success", notes.join(" - ") || "Nothing to do", 0);
 }
 
 const failed = [];
 const asking = [];
-for (const date of todo) {
+const doneLabels = [];
+for (const task of todoTasks) {
+  const { date, key, slot, recipients, hasPhoto } = task;
+  const tag = slot ? `${date} (${slot})` : date;
   let ok = true;
-  if (PHOTOS && hasPhoto(date)) {
-    ok = await step(`Portions from photo ${date}`, "portion.mjs", ["--date", date], { phase: "portions", label: "Reading the portions from the photo", day: date, fatal: false });
+  if (PHOTOS && hasPhoto) {
+    const pArgs = ["--date", date, "--key", key, ...(slot ? ["--slot", slot] : [])];
+    ok = await step(`Portions from photo ${tag}`, "portion.mjs", pArgs, { phase: "portions", label: "Reading the portions from the photo", day: date, fatal: false });
     if (ok) {
-      const entry = (await readPortions())[date];
-      const open = entry ? openQuestions(entry, await readAnswers(date)) : [];
+      const entry = (await readPortions())[key];
+      const open = entry ? openQuestions(entry, await readAnswers(key)) : [];
       if (open.length && !entry.notified) {
         const names = open.map((e) => e.name).join(", ");
-        await runScript("notify.mjs", ["--title", "Is this part of your lunch?", "--body", `${names} - ${date}. Tap to answer.`, "--url", "./?q=1", "--tag", `q-${date}`]);
+        await runScript("notify.mjs", ["--title", "Is this part of your lunch?", "--body", `${names} - ${tag}. Tap to answer.`, "--url", "./?q=1", "--tag", `q-${key}`]);
         const all = await readPortions();
-        all[date].notified = true;
+        all[key].notified = true;
         await writePortions(all);
       }
       if (open.length && beforeCutoff(date)) {
         status.phase("question", "Waiting for your answer", "waiting", `Unsure about: ${open.map((e) => e.name).join(", ")}`, date);
-        out(`${date}: waiting for your answer in the app (${open.map((e) => e.name).join(", ")})`);
-        asking.push(date);
+        out(`${tag}: waiting for your answer in the app (${open.map((e) => e.name).join(", ")})`);
+        asking.push(tag);
         continue;
       }
-      if (open.length) out(`${date}: no answer before the cutoff - the unsure items are left out`, "warn");
+      if (open.length) out(`${tag}: no answer before the cutoff - the unsure items are left out`, "warn");
       if (entry?.extras?.length) {
         ok = await step("Match the extra foods", "match.mjs", [], { phase: "match-extras", label: "Matching the extra foods", day: date, fatal: false });
       }
     }
   }
+  const wArgs = ["--date", date, "--key", key, ...(slot ? ["--slot", slot] : []), ...(GO ? ["--write", "--replace"] : [])];
+  const sArgs = ["--date", date, ...(Array.isArray(recipients) ? ["--to", recipients.join(",")] : []), ...(GO ? ["--send"] : [])];
   ok =
     ok &&
-    (await step(`Write ${date}`, "write.mjs", ["--date", date, ...(GO ? ["--write"] : [])], { phase: "write", label: "Writing the foods into the diary", day: date, fatal: false })) &&
-    (await step(`Send ${date}`, "send.mjs", ["--date", date, ...(GO ? ["--send"] : [])], { phase: "send", label: "Sharing the lunch", day: date, fatal: false }));
-  if (ok && GO && PHOTOS) await closeDay(date);
-  if (!ok) failed.push(date);
+    (await step(`Write ${tag}`, "write.mjs", wArgs, { phase: "write", label: "Writing the foods into the diary", day: date, fatal: false })) &&
+    (await step(`Send ${tag}`, "send.mjs", sArgs, { phase: "send", label: "Sharing the lunch", day: date, fatal: false }));
+  if (ok && GO && PHOTOS && hasPhoto) await closeDay(key);
+  if (ok) doneLabels.push(tag);
+  else failed.push(tag);
 }
 
 if (failed.length) {
-  out(`\nFailed days: ${failed.join(", ")} - run again to retry them (finished days are skipped).`, "error");
+  out(`\nFailed: ${failed.join(", ")} - run again to retry them (finished ones are skipped).`, "error");
   await finishRun("failed", `Failed: ${failed.join(", ")}`, 1);
 }
-out(GO ? `\nAll done: ${todo.join(", ")}.` : `\nDry run finished. Run again with --go to do it for real.`);
-const done = todo.filter((d) => !asking.includes(d));
-const summary = [done.length && (GO ? `Sent ${done.join(", ")}` : "Dry run finished"), asking.length && `Waiting for your answer: ${asking.join(", ")}`].filter(Boolean).join(" - ");
+out(GO ? `\nAll done: ${doneLabels.join(", ")}.` : `\nDry run finished. Run again with --go to do it for real.`);
+const summary = [doneLabels.length && (GO ? `Sent ${doneLabels.join(", ")}` : "Dry run finished"), asking.length && `Waiting for your answer: ${asking.join(", ")}`].filter(Boolean).join(" - ");
 await finishRun("success", summary || "Nothing to do", 0);

@@ -8,7 +8,7 @@
 // Needs KT_EMAIL and KT_PASSWORD (bot account) in .env. Never sends anything to other users.
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { finalItems, readPortions } from "./plan.mjs";
+import { finalItems, findMeal, readPhotoMeta, readPortions } from "./plan.mjs";
 
 try {
   process.loadEnvFile(".env");
@@ -25,10 +25,12 @@ const argValue = (name) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const isoDate = argValue("--date");
+const key = argValue("--key") ?? isoDate;
 const WRITE = args.includes("--write");
 const FORCE = args.includes("--force");
+const REPLACE = args.includes("--replace");
 if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate ?? "")) {
-  console.error("Usage: node write.mjs --date YYYY-MM-DD [--write] [--force]");
+  console.error("Usage: node write.mjs --date YYYY-MM-DD [--key KEY] [--slot \"Oběd 1\"] [--write] [--force] [--replace]");
   process.exit(1);
 }
 const [y, m, d] = isoDate.split("-");
@@ -69,14 +71,15 @@ if (login.code !== 0) throw new Error(`Login failed: ${login.message ?? "unknown
 console.log("Logged in.");
 
 // ---- plan: what should be written -------------------------------------------------------
-const lunches = JSON.parse(await readFile("lunches.json", "utf8"));
-const lunch = lunches.find((l) => l.date === isoDate);
-if (!lunch) throw new Error(`No lunch for ${isoDate} in lunches.json`);
+const meta = await readPhotoMeta(key);
+const slot = argValue("--slot") ?? meta?.slot ?? null;
+const lunch = await findMeal(isoDate, slot);
+if (!lunch) throw new Error(`No lunch for ${isoDate}${slot ? ` (${slot})` : ""} in menu.json / lunches.json`);
 const estimated = JSON.parse(await readFile("ingredients.json", "utf8")).meals[lunch.name];
 if (!estimated) throw new Error(`No ingredients for "${lunch.name}" - run node ingredients.mjs`);
 // amounts from the lunch photo (portion.mjs) win over the plain estimates; they also bring extra food seen
 // on the tray and the user's answers (plan.mjs)
-const fromPhoto = (await readPortions())[isoDate]?.meal === lunch.name ? await finalItems(isoDate) : null;
+const fromPhoto = (await readPortions())[key]?.meal === lunch.name ? await finalItems(key) : null;
 const ingredients = fromPhoto ?? estimated;
 if (fromPhoto) console.log(`Using gram amounts from the lunch photo${fromPhoto.some((i) => i.extra) ? ` (including ${fromPhoto.filter((i) => i.extra).map((i) => i.name).join(", ")})` : ""}.`);
 const matches = JSON.parse(await readFile("matches.json", "utf8"));
@@ -93,11 +96,18 @@ console.log(`  total ~${Math.round(plan.reduce((s, p) => s + (p.grams * p.food.k
 
 // ---- what is already in the diary? ---------------------------------------------------------
 const lunchSection = async () => (await api(`/user/diary/${ktDate}/get?format=json`)).times.find((t) => t.id === LUNCH_TIME_ID);
-const existing = (await lunchSection())?.foodstuff ?? [];
+let existing = (await lunchSection())?.foodstuff ?? [];
 if (existing.length) {
   console.log(`\nOběd on ${ktDate} already has ${existing.length} entries: ${existing.map((e) => e.title).join(", ")}`);
-  if (WRITE && !FORCE) {
-    console.log("Not writing (would duplicate). Delete them in the app or use --force.");
+  if (WRITE && REPLACE) {
+    console.log("Replacing existing Oběd entries in bot diary...");
+    for (const item of existing) {
+      await api(`/user/diary/foodstuff/delete/${item.id}?format=json`);
+    }
+    existing = (await lunchSection())?.foodstuff ?? [];
+    if (existing.length) throw new Error(`Could not clear bot Oběd on ${ktDate} (${existing.length} entries left)`);
+  } else if (WRITE && !FORCE) {
+    console.log("Not writing (would duplicate). Delete them in the app or use --force / --replace.");
     process.exit(0);
   }
 }

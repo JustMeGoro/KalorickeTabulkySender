@@ -9,7 +9,7 @@
 // who is not is reported and skipped. Who already got which day is remembered in sent.json.
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { loadRecipients, markSent, sentAt } from "./recipients.mjs";
+import { loadRecipients, markSent, recipientId, sentAt } from "./recipients.mjs";
 
 try {
   process.loadEnvFile(".env");
@@ -21,20 +21,31 @@ const BASE = "https://www.kaloricketabulky.cz";
 const LUNCH_TIME_ID = "3"; // "Oběd" in the diary
 
 const args = process.argv.slice(2);
-const isoDate = args[args.indexOf("--date") + 1];
+const argValue = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const isoDate = argValue("--date");
+const toArg = argValue("--to");
 const SEND = args.includes("--send");
 const AGAIN = args.includes("--again"); // send even if this day was already sent
 if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate ?? "")) {
-  console.error("Usage: node send.mjs --date YYYY-MM-DD [--send]");
+  console.error("Usage: node send.mjs --date YYYY-MM-DD [--to id1,id2] [--send]");
   process.exit(1);
 }
 const [y, m, d] = isoDate.split("-");
 const ktDate = `${d}.${m}.${y}`;
 
-const { KT_EMAIL, KT_PASSWORD, KT_SEND_TO } = process.env;
+const { KT_EMAIL, KT_PASSWORD } = process.env;
 if (!KT_EMAIL || !KT_PASSWORD) throw new Error("KT_EMAIL / KT_PASSWORD are missing - put them in .env");
-const RECIPIENTS = await loadRecipients();
-if (!RECIPIENTS.length) throw new Error("KT_SEND_TO is missing - put the e-mail(s) of the receiving accounts in .env, comma-separated");
+const ALL_RECIPIENTS = await loadRecipients();
+if (!ALL_RECIPIENTS.length) throw new Error("KT_SEND_TO is missing - put the e-mail(s) of the receiving accounts in .env, comma-separated");
+const toIds = toArg && toArg !== "all" ? new Set(toArg.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+const RECIPIENTS = toIds ? ALL_RECIPIENTS.filter((r) => toIds.has(recipientId(r))) : ALL_RECIPIENTS;
+if (!RECIPIENTS.length) {
+  console.log("No matching recipients for --to filter - nothing to send.");
+  process.exit(0);
+}
 
 // ---- tiny HTTP client with a cookie jar --------------------------------------------------
 const jar = new Map();

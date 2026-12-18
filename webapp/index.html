@@ -21,7 +21,10 @@
   h2 { font-size:15px; margin:0 0 8px; }
   .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:14px; }
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  input[type=text], input[type=password], input[type=date] { width:100%; padding:10px; font-size:16px; border-radius:8px; border:1px solid var(--muted); background:var(--bg); color:var(--fg); }
+  input[type=text], input[type=password], input[type=date], select { width:100%; padding:10px; font-size:16px; border-radius:8px; border:1px solid var(--muted); background:var(--bg); color:var(--fg); }
+  .seg { display:flex; gap:8px; }
+  .seg button { margin:0; padding:10px 8px; font-size:14px; flex:1; }
+  .seg button:not(.on) { background:transparent; color:var(--accent); border:1px solid var(--accent); }
   button { width:100%; padding:14px; font-size:17px; border:0; border-radius:10px; background:var(--accent); color:#fff; margin-top:12px; }
   button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
   button:disabled { opacity:.5; }
@@ -120,7 +123,18 @@
       <input type="text" id="date" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off">
       <button id="next" class="secondary" aria-label="Next day">&gt;</button>
     </div>
-    <div id="meal"></div>
+    <label for="mealSelect">Lunch</label>
+    <select id="mealSelect">
+      <option value="Oběd 1">Oběd 1</option>
+      <option value="Oběd 2">Oběd 2</option>
+    </select>
+    <div id="meal" class="meta"></div>
+    <label>Send to</label>
+    <div class="seg">
+      <button type="button" id="photoRecAll" class="on">All recipients</button>
+      <button type="button" id="photoRecSel">Only selected</button>
+    </div>
+    <div id="photoRecSummary" class="meta"></div>
     <input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
     <input type="file" id="fileGallery" accept="image/*" hidden>
     <button id="pickCamera" class="secondary">Take photo</button>
@@ -261,6 +275,19 @@
   </div>
 </div>
 
+<div class="modal" id="photoRecModal" hidden>
+  <div class="sheet">
+    <h2>Send lunch to</h2>
+    <small class="muted">Tick who should get this lunch photo.</small>
+    <ul class="hist" id="photoRecList" style="margin-top:10px"></ul>
+    <div id="photoRecModalStatus" class="meta"></div>
+    <div class="actions">
+      <button id="photoRecCancel" class="secondary">Cancel</button>
+      <button id="photoRecDone">Done</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -342,17 +369,110 @@ $("gear").onclick = () => ($("pageSettings").hidden ? openSettings() : closeSett
 $("settingsBack").onclick = closeSettings;
 
 // ---- photo tab ----------------------------------------------------------------------------
-// Show what lunch is planned for the chosen day (best effort; the app works without it).
+// Show what lunches are planned for the chosen day (best effort; the app works without it).
+let dayMeals = []; // [{ slot, name }]
+function updateMealLabel() {
+  const chosen = dayMeals.find((m) => m.slot === $("mealSelect").value);
+  $("meal").textContent = chosen ? chosen.name : (dayMeals.length ? "" : "No lunch planned for this day");
+}
 async function showMeal() {
   $("meal").textContent = "";
+  dayMeals = [];
   if (!$("token").value) return;
   try {
-    const res = await api("lunches.json", { headers: { Accept: "application/vnd.github.raw+json" } });
-    if (!res.ok) return;
-    const lunch = (await res.json()).find((l) => l.date === $("date").value);
-    $("meal").textContent = lunch ? lunch.name : "No lunch planned for this day";
+    const res = await api("menu.json", { headers: { Accept: "application/vnd.github.raw+json" } });
+    if (res.ok) {
+      const menu = await res.json();
+      const day = (menu.days ?? []).find((d) => d.date === $("date").value);
+      dayMeals = (day?.meals ?? []).filter((m) => m.type === "main");
+    }
+    if (!dayMeals.length) {
+      const lres = await api("lunches.json", { headers: { Accept: "application/vnd.github.raw+json" } });
+      if (lres.ok) {
+        const lunch = (await lres.json()).find((l) => l.date === $("date").value);
+        if (lunch) dayMeals = [{ slot: lunch.slot || "Oběd 1", name: lunch.name }];
+      }
+    }
+    const prev = $("mealSelect").value;
+    const opts = (dayMeals.length ? dayMeals : [{ slot: "Oběd 1", name: "" }, { slot: "Oběd 2", name: "" }]).map((m) => {
+      const o = document.createElement("option");
+      o.value = m.slot;
+      o.textContent = m.name ? `${m.slot}: ${m.name}` : m.slot;
+      return o;
+    });
+    $("mealSelect").replaceChildren(...opts);
+    if (opts.some((o) => o.value === prev)) $("mealSelect").value = prev;
+    updateMealLabel();
   } catch {}
 }
+$("mealSelect").onchange = updateMealLabel;
+
+// Recipients mode for the photo upload ("all" or "selected", modal opens only when clicking "Only selected").
+let photoRecMode = "all";
+const photoRecTicked = new Set();
+function renderPhotoRecMode() {
+  $("photoRecAll").classList.toggle("on", photoRecMode === "all");
+  $("photoRecSel").classList.toggle("on", photoRecMode === "selected");
+  if (photoRecMode === "selected" && photoRecTicked.size) {
+    const names = [...photoRecTicked].map((id) => recPeople.find((p) => p.id === id)?.label ?? id);
+    $("photoRecSummary").textContent = `Selected (${names.length}): ${names.join(", ")}`;
+  } else {
+    $("photoRecSummary").textContent = "";
+  }
+}
+$("photoRecAll").onclick = () => { photoRecMode = "all"; renderPhotoRecMode(); };
+$("photoRecSel").onclick = async () => {
+  if (!$("token").value) { openSettings(); return say("Add your GitHub token in Settings first.", "err"); }
+  $("photoRecModalStatus").textContent = "";
+  $("photoRecModalStatus").className = "meta";
+  $("photoRecModal").hidden = false;
+  if (!recPeople.length) {
+    $("photoRecList").innerHTML = `<li class="muted"><span class="spinner"></span>Loading recipients...</li>`;
+    try { await loadRecipients(); } catch (e) {
+      $("photoRecList").innerHTML = "";
+      $("photoRecModalStatus").textContent = `Could not load recipients: ${e.message}`;
+      $("photoRecModalStatus").className = "meta err";
+      return;
+    }
+  }
+  if (!recPeople.length) {
+    $("photoRecList").innerHTML = `<li class="muted">No recipients found.</li>`;
+    return;
+  }
+  const draft = new Set(photoRecTicked);
+  const rows = recPeople.map((p) => {
+    const li = el("li");
+    const lab = el("label");
+    lab.style.cssText = "display:flex;align-items:center;gap:10px;margin:0;padding:4px 0;color:var(--fg);cursor:pointer";
+    const cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = draft.has(p.id);
+    cb.style.cssText = "width:18px;height:18px;margin:0;flex:none";
+    cb.onchange = () => (cb.checked ? draft.add(p.id) : draft.delete(p.id));
+    const info = el("div");
+    info.append(el("b", "", p.label), el("br"));
+    const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
+    info.append(el("small", cls, text));
+    lab.append(cb, info);
+    li.append(lab);
+    return li;
+  });
+  $("photoRecList").replaceChildren(...rows);
+  $("photoRecDone").onclick = () => {
+    if (!draft.size) {
+      $("photoRecModalStatus").textContent = "Tick at least one person first.";
+      $("photoRecModalStatus").className = "meta err";
+      return;
+    }
+    photoRecTicked.clear();
+    for (const id of draft) photoRecTicked.add(id);
+    photoRecMode = "selected";
+    $("photoRecModal").hidden = true;
+    renderPhotoRecMode();
+  };
+};
+$("photoRecCancel").onclick = () => { $("photoRecModal").hidden = true; renderPhotoRecMode(); };
+$("photoRecModal").onclick = (e) => { if (e.target === $("photoRecModal")) { $("photoRecModal").hidden = true; renderPhotoRecMode(); } };
 
 $("save").onclick = () => {
   store.set("repo", $("repo").value.trim());
@@ -469,15 +589,38 @@ $("send").onclick = async () => {
   setLoading($("send"), "Uploading...");
   say("Uploading...", "", true);
   const day = $("date").value;
+  const slot = $("mealSelect").value || "Oběd 1";
+  const slotNum = (slot.match(/\d+/) ?? ["1"])[0];
+  const key = `${day}-${slotNum}`;
+  const chosenMeal = dayMeals.find((m) => m.slot === slot)?.name ?? null;
+  if (photoRecMode === "selected" && !photoRecTicked.size) {
+    $("send").textContent = prevSend;
+    $("send").disabled = false;
+    return say("Pick at least one recipient (or switch to All recipients).", "err");
+  }
   setUpload({ day, state: "running", at: new Date().toISOString() });
   try {
-    const path = `photos/${day}.jpg`;
+    // 1. upload metadata first so the workflow run triggered by the photo sees it immediately
+    const metaPath = `photos/${key}.json`;
+    const metaBody = { slot, meal: chosenMeal, recipients: photoRecMode === "selected" ? [...photoRecTicked] : "all" };
+    const metaExisting = await api(metaPath);
+    const metaSha = metaExisting.ok ? (await metaExisting.json()).sha : undefined;
+    const metaRes = await api(metaPath, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: `Lunch meta ${key}`, content: btoa(unescape(encodeURIComponent(JSON.stringify(metaBody, null, 2) + "\n"))), sha: metaSha }),
+    });
+    if (!metaRes.ok) throw new Error(`GitHub said ${metaRes.status}: ${(await metaRes.json().catch(() => ({}))).message ?? ""}`);
+
+    // 2. upload the photo
+    const path = `photos/${key}.jpg`;
     // retaking a photo replaces the old file, which GitHub only allows with the old file's sha
     const existing = await api(path);
     const sha = existing.ok ? (await existing.json()).sha : undefined;
     const res = await api(path, {
       method: "PUT",
-      body: JSON.stringify({ message: `Lunch photo ${day}`, content: await toBase64(blob), sha }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: `Lunch photo ${key} (${slot})`, content: await toBase64(blob), sha }),
     });
     if (!res.ok) throw new Error(`GitHub said ${res.status}: ${(await res.json().catch(() => ({}))).message ?? ""}`);
     setUpload({ day, state: "done", at: new Date().toISOString() });
@@ -755,7 +898,7 @@ async function checkQuestions() {
     if (!portions) return;
     const found = [];
     for (const [date, entry] of Object.entries(portions)) {
-      if (entry.closed || Date.now() - new Date(date) > 4 * 86400000) continue;
+      if (entry.closed || Date.now() - new Date(date.slice(0, 10)) > 4 * 86400000) continue;
       const open = (entry.extras ?? []).filter((e) => !e.confident);
       if (!open.length) continue;
       const answers = (await rawJson(`answers/${date}.json`)) ?? {};
