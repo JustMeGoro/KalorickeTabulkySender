@@ -60,6 +60,7 @@
   .phases .dayhead { font-weight:600; font-size:13px; color:var(--muted); display:block; border-bottom:0; padding-bottom:0; margin-top:8px; }
   .phases .detail { font-size:13px; color:var(--muted); }
   .spin { display:inline-block; animation:spin 1s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; vertical-align:-2px; margin-right:6px; animation:spin .7s linear infinite; }
   .term { background:#14210f; color:#e6f0dc; border-radius:10px; padding:10px; font:12px/1.45 ui-monospace, Menlo, Consolas, monospace; max-height:340px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
   .term .t { color:#8aa079; } .term .warn { color:#fbbf24; } .term .error { color:#fca5a5; } .term .step { color:#a5d66b; font-weight:700; }
   .hist { list-style:none; margin:0; padding:0; font-size:14px; }
@@ -178,7 +179,7 @@
 <section id="viewRec" hidden>
   <div class="card">
     <h2>Who gets the lunch</h2>
-    <ul class="hist" id="recList"><li class="muted">Loading...</li></ul>
+    <ul class="hist" id="recList"><li class="muted"><span class="spinner"></span>Loading...</li></ul>
     <div class="meta" id="recMeta"></div>
     <button id="recCheck" class="secondary">Check connections now</button>
     <button id="recTest" class="secondary">Send test food to ticked people</button>
@@ -259,7 +260,23 @@ let blob = null;
 const pad = (n) => String(n).padStart(2, "0");
 const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => isoDay(new Date());
-const say = (text, cls = "") => { $("status").textContent = text; $("status").className = cls; };
+const setLoading = (elem, text, cls) => {
+  elem.replaceChildren(el("span", "spinner"), document.createTextNode(text));
+  if (cls !== undefined) elem.className = cls;
+};
+const withBusy = async (btn, busyText, fn) => {
+  const prev = btn.textContent;
+  btn.disabled = true;
+  setLoading(btn, busyText);
+  try { return await fn(); } finally {
+    btn.textContent = prev;
+    btn.disabled = false;
+  }
+};
+const say = (text, cls = "", busy = false) => {
+  if (busy) setLoading($("status"), text, cls);
+  else { $("status").textContent = text; $("status").className = cls; }
+};
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "");
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -371,7 +388,7 @@ function setPhoto(b) {
 async function onPicked(input) {
   const file = input.files[0];
   if (!file) return;
-  say("Preparing photo...");
+  say("Preparing photo...", "", true);
   try {
     setPhoto(await shrink(file));
   } catch (e) {
@@ -434,8 +451,10 @@ $("send").onclick = async () => {
   if (!blob) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test($("date").value)) return say("Day must look like 2026-10-12.", "err");
   if (!$("token").value) { openSettings(); return say("Add your GitHub token in Settings first.", "err"); }
+  const prevSend = $("send").textContent;
   $("send").disabled = true;
-  say("Uploading...");
+  setLoading($("send"), "Uploading...");
+  say("Uploading...", "", true);
   const day = $("date").value;
   setUpload({ day, state: "running", at: new Date().toISOString() });
   try {
@@ -456,6 +475,7 @@ $("send").onclick = async () => {
     setUpload({ day, state: "failed", at: new Date().toISOString(), error: e.message });
     say(`Upload failed: ${e.message}`, "err");
   } finally {
+    $("send").textContent = prevSend;
     $("send").disabled = false;
   }
 };
@@ -793,7 +813,7 @@ async function answerQuestion(action) {
   if (qIndex + 1 < items.length) { qIndex++; return showQuestion(); }
   // last one: save all answers of this day
   $("mAdd").disabled = $("mSkip").disabled = true;
-  $("mStatus").textContent = "Saving...";
+  setLoading($("mStatus"), "Saving...");
   try {
     const path = `answers/${q.date}.json`;
     const existing = await api(path);
@@ -889,8 +909,16 @@ if ("serviceWorker" in navigator) {
 // small request files; e-mails are encrypted with recipients-public.pem because the repository is public.
 let recTimer = null;
 let recFast = 0;
+let recTestPendingAt = 0;
 const recTicked = new Set();
-const recSay = (text, cls = "") => { $("recStatus").textContent = text; $("recStatus").className = "meta " + cls; };
+const recSay = (text, cls = "", busy = false) => {
+  if (busy) setLoading($("recStatus"), text, "meta " + cls);
+  else { $("recStatus").textContent = text; $("recStatus").className = "meta " + cls; }
+};
+const recTestSay = (text, cls = "", busy = false) => {
+  if (busy) setLoading($("recTestMeta"), text, "meta " + cls);
+  else { $("recTestMeta").textContent = text; $("recTestMeta").className = "meta " + cls; }
+};
 $("recBotEmail").value = store.get("botEmail");
 $("recBot").textContent = store.get("botEmail") || "(enter it below)";
 $("recBotEmail").oninput = () => {
@@ -909,7 +937,17 @@ async function encryptEmail(email) {
 
 async function sendRequest(request) {
   const path = `recipients/requests/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`;
-  const res = await api(path, { method: "PUT", body: JSON.stringify({ message: "Recipients request", content: btoa(JSON.stringify(request)) }) });
+  const body = JSON.stringify({ message: "Recipients request", content: btoa(JSON.stringify(request)) });
+  const put = () => api(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+  let res;
+  try {
+    res = await put();
+  } catch (e) {
+    // On mobile a stale connection or brief hiccup can throw "Failed to fetch" even after GitHub accepted the PUT.
+    // Check if the request file is already in the repo before retrying once.
+    const check = await api(path, { cache: "no-store" }).catch(() => null);
+    res = check?.ok ? check : await put();
+  }
   if (!res.ok) throw new Error(`GitHub said ${res.status}: ${(await res.json().catch(() => ({}))).message ?? ""}`);
   recFast = Date.now() + 5 * 60_000;
   recNow();
@@ -924,7 +962,7 @@ async function loadRecipients() {
   if (!$("token").value) { $("recList").replaceChildren(el("li", "muted", "Add your GitHub token in Settings first.")); return; }
   const [res, pending] = await Promise.all([
     api("status/recipients.json?ref=status", { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }),
-    api("recipients/requests", { cache: "no-store" }),
+    api("recipients/requests", { cache: "no-store" }).catch(() => ({ ok: false })),
   ]);
   const queued = pending.ok ? (await pending.json()).filter((f) => f.name.endsWith(".json")).length : 0;
   const list = $("recList");
@@ -954,59 +992,82 @@ async function loadRecipients() {
       rm.style.cssText = "width:auto;margin:0;padding:6px 12px;font-size:14px";
       rm.onclick = async () => {
         if (!confirm(`Stop sending lunches to ${p.label}?`)) return;
-        rm.disabled = true;
-        try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); rm.disabled = false; }
+        await withBusy(rm, "Removing...", async () => {
+          try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); }
+        });
       };
       li.append(lead, rm);
       return li;
     });
     list.replaceChildren(...(rows.length ? rows : [el("li", "muted", "Nobody yet.")]));
     const t = data.test;
-    $("recTestMeta").textContent = t
-      ? `Last test (${new Date(t.at).toLocaleString()}): ` + t.results.map((r) => `${data.people.find((p) => p.id === r.id)?.label ?? r.id} - ${r.ok ? "sent" : "failed: " + r.message}`).join("; ")
-      : "Tick people in the list. They get a harmless test item (tea, 0 kcal) in their Snídaně.";
-    $("recMeta").textContent = `${data.error ? `Last check problem: ${data.error}. ` : ""}Updated ${new Date(data.updatedAt).toLocaleString()}.` + (queued ? ` ${queued} change(s) waiting for the cloud...` : "");
+    if (recTestPendingAt && ((t?.at && new Date(t.at).getTime() >= recTestPendingAt - 10_000) || Date.now() - recTestPendingAt > 5 * 60_000)) {
+      recTestPendingAt = 0;
+    }
+    if (recTestPendingAt) {
+      recTestSay("Sending test food in the cloud (1-2 min)...", "", true);
+    } else if (t) {
+      recTestSay(`Last test (${new Date(t.at).toLocaleString()}): ` + t.results.map((r) => `${data.people.find((p) => p.id === r.id)?.label ?? r.id} - ${r.ok ? "sent" : "failed: " + r.message}`).join("; "));
+    } else {
+      recTestSay("Tick people in the list. They get a harmless test item (tea, 0 kcal) in their Snídaně.");
+    }
+    const baseMeta = `${data.error ? `Last check problem: ${data.error}. ` : ""}Updated ${new Date(data.updatedAt).toLocaleString()}.`;
+    if (queued) setLoading($("recMeta"), `${queued} change(s) waiting for the cloud... (${baseMeta})`, "meta");
+    else { $("recMeta").textContent = baseMeta; $("recMeta").className = "meta"; }
     return;
   }
-  $("recMeta").textContent = queued ? `${queued} change(s) waiting for the cloud...` : "";
+  if (queued) setLoading($("recMeta"), `${queued} change(s) waiting for the cloud...`, "meta");
+  else { $("recMeta").textContent = ""; $("recMeta").className = "meta"; }
 }
 function recNow() { clearTimeout(recTimer); recPoll(); }
 async function recPoll() {
-  try { await loadRecipients(); } catch (e) { $("recMeta").textContent = `Could not load: ${e.message}`; }
-  if (!$("viewRec").hidden) recTimer = setTimeout(recPoll, Date.now() < recFast ? 10_000 : 60_000);
+  if (document.hidden) return;
+  try { await loadRecipients(); } catch (e) { if (!document.hidden) $("recMeta").textContent = `Could not load: ${e.message}`; }
+  if (!$("viewRec").hidden && !document.hidden) recTimer = setTimeout(recPoll, Date.now() < recFast ? 10_000 : 60_000);
 }
 
 $("recTest").onclick = async () => {
-  if (!recTicked.size) return recSay("Tick at least one person first.", "err");
-  if (!$("token").value) { openSettings(); return recSay("Add your GitHub token in Settings first.", "err"); }
-  $("recTest").disabled = true;
-  recSay("Sending...");
-  try {
-    await sendRequest({ op: "test", ids: [...recTicked] });
-    recSay("Requested. The test food arrives in a minute or two; the result shows below the list.", "ok");
-  } catch (e) {
-    recSay(e.message, "err");
-  }
-  $("recTest").disabled = false;
+  if (!recTicked.size) return recTestSay("Tick at least one person first.", "err");
+  if (!$("token").value) { openSettings(); return recTestSay("Add your GitHub token in Settings first.", "err"); }
+  await withBusy($("recTest"), "Sending...", async () => {
+    recTestSay("Sending request...", "", true);
+    try {
+      await sendRequest({ op: "test", ids: [...recTicked] });
+      recTestPendingAt = Date.now();
+      recTestSay("Sending test food in the cloud (1-2 min)...", "", true);
+    } catch (e) {
+      recTestSay(e.message, "err");
+    }
+  });
 };
 
 $("recAdd").onclick = async () => {
   const email = $("recEmail").value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return recSay("That does not look like an e-mail address.", "err");
   if (!$("token").value) { openSettings(); return recSay("Add your GitHub token in Settings first.", "err"); }
-  $("recAdd").disabled = true;
-  recSay("Sending...");
-  try {
-    await sendRequest({ op: "add", enc: await encryptEmail(email) });
-    $("recEmail").value = "";
-    recSay("Requested. The cloud checks the connection in a minute or two.", "ok");
-  } catch (e) {
-    recSay(e.message, "err");
-  }
-  $("recAdd").disabled = false;
+  await withBusy($("recAdd"), "Adding...", async () => {
+    recSay("Encrypting and sending...", "", true);
+    try {
+      await sendRequest({ op: "add", enc: await encryptEmail(email) });
+      $("recEmail").value = "";
+      recSay("Requested. The cloud checks the connection in a minute or two.", "ok");
+    } catch (e) {
+      recSay(e.message, "err");
+    }
+  });
 };
 $("recCheck").onclick = async () => {
-  try { await sendRequest({ op: "check" }); recSay("Check requested.", "ok"); } catch (e) { recSay(e.message, "err"); }
+  if (!$("token").value) { openSettings(); return recSay("Add your GitHub token in Settings first.", "err"); }
+  await withBusy($("recCheck"), "Requesting...", async () => {
+    setLoading($("recMeta"), "Requesting connection check...", "meta");
+    try {
+      await sendRequest({ op: "check" });
+      setLoading($("recMeta"), "Check requested - waiting for the cloud...", "meta");
+    } catch (e) {
+      $("recMeta").textContent = e.message;
+      $("recMeta").className = "meta err";
+    }
+  });
 };
 
 // ---- calibration tab ------------------------------------------------------------------------------
@@ -1014,7 +1075,10 @@ $("recCheck").onclick = async () => {
 // of them to Gemini next to every lunch photo. A screenshot of a Kalorické tabulky entry is read by Gemini in the cloud
 // (calibration/ocr/ -> status/calibration/<id>.json) and fills the table.
 let calBlob = null;
-const calSay = (text, cls = "") => { $("calStatus").textContent = text; $("calStatus").className = "meta " + cls; };
+const calSay = (text, cls = "", busy = false) => {
+  if (busy) setLoading($("calStatus"), text, "meta " + cls);
+  else { $("calStatus").textContent = text; $("calStatus").className = "meta " + cls; }
+};
 const calId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const utf8b64 = (s) => b64(new TextEncoder().encode(s));
 const numOrUndef = (v) => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : undefined; };
@@ -1093,11 +1157,11 @@ $("calFileShot").onchange = async (e) => {
   const id = calId();
   $("calPickShot").disabled = true;
   try {
-    calSay("Uploading the screenshot...");
+    calSay("Uploading the screenshot...", "", true);
     const shot = await shrink(file);
     const up = await api(`calibration/ocr/${id}.jpg`, { method: "PUT", body: JSON.stringify({ message: "Calibration screenshot", content: await toBase64(shot) }) });
     if (!up.ok) throw new Error(`GitHub said ${up.status}: ${(await up.json().catch(() => ({}))).message ?? ""}`);
-    calSay("Reading the screenshot in the cloud - this takes a minute or two...");
+    calSay("Reading the screenshot in the cloud - this takes a minute or two...", "", true);
     for (let i = 0; i < 45; i++) {
       await new Promise((r) => setTimeout(r, 8000));
       const res = await api(`status/calibration/${id}.json?ref=status`, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
@@ -1121,7 +1185,7 @@ $("calSave").onclick = async () => {
   if (!calBlob || !items.length) return;
   if (!$("token").value) { openSettings(); return calSay("Add your GitHub token in Settings first.", "err"); }
   $("calSave").disabled = true;
-  calSay("Saving...");
+  calSay("Saving...", "", true);
   const id = calId();
   try {
     const entry = { id, createdAt: new Date().toISOString(), note: $("calNote").value.trim(), items };
@@ -1176,7 +1240,7 @@ async function loadCalList() {
 pushRefresh();
 checkQuestions();
 loadAlerts();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkQuestions(); loadAlerts(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkQuestions(); loadAlerts(); if (!$("viewRec").hidden) recNow(); } });
 setInterval(() => { if (!document.hidden) { checkQuestions(); loadAlerts(); } }, 60_000);
 showTab("photo"); // the app always opens on the Photo tab
 if (!store.get("token")) openSettings(); // first start: ask for the token
