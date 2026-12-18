@@ -69,6 +69,7 @@ async function processRequests() {
   let list = before;
   let changed = false;
   let wantsCheck = false;
+  const testIds = [];
 
   for (const { path, body } of requests) {
     if (body?.op === "add" && typeof body.enc === "string") {
@@ -97,6 +98,8 @@ async function processRequests() {
       }
     } else if (body?.op === "check") {
       wantsCheck = true;
+    } else if (body?.op === "test" && Array.isArray(body.ids)) {
+      testIds.push(...body.ids.filter((i) => typeof i === "string"));
     } else if (body) {
       console.warn(`recipients: unknown request in ${path} - dropped`);
     }
@@ -109,7 +112,7 @@ async function processRequests() {
     const newcomers = list.filter((r) => !before.some((b) => b.toLowerCase() === r.toLowerCase()));
     if (newcomers.length) await skipPastDays(newcomers);
   }
-  return { list, changed, wantsCheck };
+  return { list, changed, wantsCheck, testIds };
 }
 
 async function skipPastDays(newcomers) {
@@ -122,8 +125,8 @@ async function skipPastDays(newcomers) {
   await writeJson("sent.json", sent);
 }
 
-// ---- who is connected to the bot account? --------------------------------------------------------
-async function checkConnections(list) {
+// ---- logging in as the bot -----------------------------------------------------------------------
+async function loginBot() {
   const { KT_EMAIL, KT_PASSWORD } = process.env;
   if (!KT_EMAIL || !KT_PASSWORD) throw new Error("KT_EMAIL / KT_PASSWORD are missing");
   const jar = new Map();
@@ -142,6 +145,12 @@ async function checkConnections(list) {
   const md5 = createHash("md5").update(KT_PASSWORD).digest("hex");
   const login = await (await http("/login/create?=&format=json&voucher=false", { method: "POST", json: { email: KT_EMAIL, password: md5 } })).json();
   if (login.code !== 0) throw new Error(`Login failed: ${login.message ?? "unknown error"}`);
+  return http;
+}
+
+// ---- who is connected to the bot account? --------------------------------------------------------
+async function checkConnections(list) {
+  const http = await loginBot();
 
   // the list of connected people comes with the share form of a day; try today, then days with a lunch
   const lunches = JSON.parse(await readFile("lunches.json", "utf8").catch(() => "[]"));
@@ -157,6 +166,55 @@ async function checkConnections(list) {
   throw new Error("could not read the list of connected people from Kalorické tabulky");
 }
 
+// ---- test food: puts a harmless item in the bot's breakfast and shares it to the chosen people ----
+// Uses the Snídaně section (never Oběd, so real lunches are not affected). The item is added once and reused.
+const TEST_FOOD_ID = "7bd0a4fdc7caa0a7"; // "čaj", 0 kcal
+async function sendTest(list, ids) {
+  const results = [];
+  const http = await loginBot();
+  const json = async (path, opts) => {
+    const res = await http(path, opts);
+    const body = await res.json();
+    if (body.code !== 0) throw new Error(body.message ?? `API error for ${path}`);
+    return body.data;
+  };
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Prague" });
+  const [y, m, d] = today.split("-");
+  const ktDate = `${d}.${m}.${y}`;
+
+  const diary = await json(`/user/diary/${ktDate}/get?format=json`);
+  const breakfast = diary.times.find((t) => /sn[ií]dan/i.test(t.title ?? t.name ?? "")) ?? diary.times[0];
+  const timeId = breakfast.id;
+  if (!(breakfast.foodstuff ?? []).length) {
+    const form = await json(`/user/foodstuff/add/form/${TEST_FOOD_ID}/${ktDate}/get?format=json`);
+    form.diaryTimeGuid = timeId;
+    form.date = ktDate;
+    const unit = form.unitOptions.find((u) => u.id === form.unitGuid) ?? form.unitOptions[0];
+    form.unitGuid = unit.id;
+    form.multiplier = String(Math.round((100 / unit.multiplier) * 1000) / 1000);
+    await json("/user/foodstuff/add?format=json&=", { method: "POST", json: form });
+    console.log("recipients: test food added to the bot's breakfast");
+  }
+
+  for (const id of ids) {
+    const email = list.find((r) => recipientId(r) === id);
+    if (!email) { results.push({ id, ok: false, message: "not in the list" }); continue; }
+    try {
+      const form = await json(`/user/settings/share/item/diary-time/form/${ktDate}/${timeId}?format=json`);
+      const option = form.identifierOptions?.find((o) => o.userFromIdentifier?.toLowerCase() === email.toLowerCase());
+      if (!option) throw new Error("not connected to the bot account yet");
+      form.guidUserTo = option.userFromId;
+      await json("/user/settings/share/item/diary-time?format=json", { method: "POST", json: form });
+      results.push({ id, ok: true, message: "sent" });
+      console.log(`recipients: test sent to ${maskEmail(email)}`);
+    } catch (e) {
+      results.push({ id, ok: false, message: e.message });
+      console.warn(`recipients: test to ${maskEmail(email)} failed: ${e.message}`);
+    }
+  }
+  return { at: new Date().toISOString(), results };
+}
+
 // ---- publishing to the status branch (what the app reads) -----------------------------------------
 async function publish(report) {
   const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repo } = process.env;
@@ -168,7 +226,15 @@ async function publish(report) {
     fetch(`https://api.github.com/repos/${repo}${path}`, { ...opts, headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", ...(opts.headers ?? {}) } });
   const file = "status/recipients.json";
   const cur = await gh(`/contents/${file}?ref=status`);
-  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  let sha;
+  if (cur.ok) {
+    const old = await cur.json();
+    sha = old.sha;
+    // keep the result of the last test until a new one replaces it
+    if (!report.test) {
+      try { report.test = JSON.parse(Buffer.from(old.content, "base64").toString("utf8")).test ?? null; } catch { /* ignore */ }
+    }
+  }
   const res = await gh(`/contents/${file}`, {
     method: "PUT",
     body: JSON.stringify({ message: "status: recipients", content: Buffer.from(JSON.stringify(report, null, 2) + "\n").toString("base64"), branch: "status", sha }),
@@ -177,7 +243,7 @@ async function publish(report) {
   console.log("recipients: status published");
 }
 
-async function report(list, error) {
+async function report(list, error, test) {
   let people;
   try {
     people = error ? list.map((email) => ({ email, state: "unknown" })) : await checkConnections(list);
@@ -189,6 +255,7 @@ async function report(list, error) {
   await publish({
     updatedAt: new Date().toISOString(),
     error: error ?? null,
+    test,
     people: people.map((p) => ({ id: recipientId(p.email), label: maskEmail(p.email), state: p.state })),
   });
 }
@@ -198,8 +265,17 @@ if (command === "keygen") {
   await keygen();
 } else if (command === "process") {
   await mkdir(REQUESTS_DIR, { recursive: true });
-  const { list, changed, wantsCheck } = await processRequests();
-  if (args.includes("--check") || changed || wantsCheck) await report(list);
+  const { list, changed, wantsCheck, testIds } = await processRequests();
+  let test;
+  if (testIds.length) {
+    try {
+      test = await sendTest(list, [...new Set(testIds)]);
+    } catch (e) {
+      console.warn(`recipients: test failed: ${e.message}`);
+      test = { at: new Date().toISOString(), results: [...new Set(testIds)].map((id) => ({ id, ok: false, message: e.message })) };
+    }
+  }
+  if (args.includes("--check") || changed || wantsCheck || test) await report(list, undefined, test);
   else console.log("recipients: nothing to do");
 } else if (command === "list") {
   for (const r of await loadRecipients()) console.log(r);

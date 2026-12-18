@@ -181,6 +181,8 @@
     <ul class="hist" id="recList"><li class="muted">Loading...</li></ul>
     <div class="meta" id="recMeta"></div>
     <button id="recCheck" class="secondary">Check connections now</button>
+    <button id="recTest" class="secondary">Send test food to ticked people</button>
+    <div class="meta" id="recTestMeta">Tick people in the list. They get a harmless test item (tea, 0 kcal) in their Snídaně.</div>
   </div>
   <div class="card">
     <h2>Add a person</h2>
@@ -192,10 +194,10 @@
   <div class="card">
     <h2>How the person connects</h2>
     <ol class="meta" style="padding-left:18px;margin:0">
-      <li>They open Kalorické tabulky and go to <b>Nastavení → Sdílení</b>.</li>
-      <li>As the recipient they enter the e-mail of the bot account: <b id="recBot">(enter it below)</b>.</li>
-      <li>They keep <b>sdílení položek</b> ticked, so the bot may add food to their diary, and press <b>Uložit</b>.</li>
-      <li>Add their e-mail above. Within a minute or two the cloud checks it and the status turns to <b>Connected</b>. They get today's lunch right away.</li>
+      <li>They need an account in Kalorické tabulky (the e-mail they register with is the one you add above).</li>
+      <li>In their app they mark any food (for example a breakfast), tap <b>Přidat</b>, enter the e-mail of the bot account: <b id="recBot">(enter it below)</b>, and send it. This connects them with the bot.</li>
+      <li>Add their e-mail above. Within a minute or two the cloud checks it and the status turns to <b>Connected</b>.</li>
+      <li>From then on they get every new lunch (after your photo, or the 20:00 estimate). Earlier days are not sent.</li>
     </ol>
     <label for="recBotEmail">Bot account e-mail (kept only on this phone)</label>
     <input type="text" id="recBotEmail" inputmode="email" autocapitalize="off" autocomplete="off">
@@ -887,6 +889,7 @@ if ("serviceWorker" in navigator) {
 // small request files; e-mails are encrypted with recipients-public.pem because the repository is public.
 let recTimer = null;
 let recFast = 0;
+const recTicked = new Set();
 const recSay = (text, cls = "") => { $("recStatus").textContent = text; $("recStatus").className = "meta " + cls; };
 $("recBotEmail").value = store.get("botEmail");
 $("recBot").textContent = store.get("botEmail") || "(enter it below)";
@@ -934,7 +937,16 @@ async function loadRecipients() {
       li.style.display = "flex";
       li.style.justifyContent = "space-between";
       li.style.alignItems = "center";
-      const left = el("div");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = recTicked.has(p.id);
+      cb.style.cssText = "width:auto;margin:0 10px 0 0";
+      cb.onchange = () => (cb.checked ? recTicked.add(p.id) : recTicked.delete(p.id));
+      const lead = el("div");
+      lead.style.cssText = "display:flex;align-items:center";
+      const left0 = el("div");
+      lead.append(cb, left0);
+      const left = left0;
       left.append(el("b", "", p.label), el("br"));
       const [text, cls] = RECSTATE[p.state] ?? RECSTATE.unknown;
       left.append(el("small", cls, text));
@@ -945,10 +957,14 @@ async function loadRecipients() {
         rm.disabled = true;
         try { await sendRequest({ op: "remove", id: p.id }); recSay("Removal requested.", "ok"); } catch (e) { recSay(e.message, "err"); rm.disabled = false; }
       };
-      li.append(left, rm);
+      li.append(lead, rm);
       return li;
     });
     list.replaceChildren(...(rows.length ? rows : [el("li", "muted", "Nobody yet.")]));
+    const t = data.test;
+    $("recTestMeta").textContent = t
+      ? `Last test (${new Date(t.at).toLocaleString()}): ` + t.results.map((r) => `${data.people.find((p) => p.id === r.id)?.label ?? r.id} - ${r.ok ? "sent" : "failed: " + r.message}`).join("; ")
+      : "Tick people in the list. They get a harmless test item (tea, 0 kcal) in their Snídaně.";
     $("recMeta").textContent = `${data.error ? `Last check problem: ${data.error}. ` : ""}Updated ${new Date(data.updatedAt).toLocaleString()}.` + (queued ? ` ${queued} change(s) waiting for the cloud...` : "");
     return;
   }
@@ -959,6 +975,20 @@ async function recPoll() {
   try { await loadRecipients(); } catch (e) { $("recMeta").textContent = `Could not load: ${e.message}`; }
   if (!$("viewRec").hidden) recTimer = setTimeout(recPoll, Date.now() < recFast ? 10_000 : 60_000);
 }
+
+$("recTest").onclick = async () => {
+  if (!recTicked.size) return recSay("Tick at least one person first.", "err");
+  if (!$("token").value) { openSettings(); return recSay("Add your GitHub token in Settings first.", "err"); }
+  $("recTest").disabled = true;
+  recSay("Sending...");
+  try {
+    await sendRequest({ op: "test", ids: [...recTicked] });
+    recSay("Requested. The test food arrives in a minute or two; the result shows below the list.", "ok");
+  } catch (e) {
+    recSay(e.message, "err");
+  }
+  $("recTest").disabled = false;
+};
 
 $("recAdd").onclick = async () => {
   const email = $("recEmail").value.trim();
