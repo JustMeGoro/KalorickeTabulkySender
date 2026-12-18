@@ -1228,5 +1228,39 @@
     ],
     "extras": [],
     "closed": true
+  },
+  "2026-12-18-1": {
+    "meal": "Marinovaný kotlet opékané brambory, ďábelská omáčka",
+    "slot": "Oběd 1",
+    "photoHash": "b4e20112b6021a59",
+    "createdAt": "2026-12-18T12:36:00.361Z",
+    "items": [
+      {
+        "name": "vepřová kotleta",
+        "grams": 110
+      },
+      {
+        "name": "brambory vařené",
+        "grams": 200
+      },
+      {
+        "name": "rostlinný olej",
+        "grams": 12
+      },
+      {
+        "name": "rajčatový protlak",
+        "grams": 30
+      },
+      {
+        "name": "cibule",
+        "grams": 10
+      },
+      {
+        "name": "paprika čerstvá",
+        "grams": 10
+      }
+    ],
+    "extras": [],
+    "closed": true
   }
 }
