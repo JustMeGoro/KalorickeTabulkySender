@@ -1,7 +1,7 @@
 {
   "source": "https://secure.ulrichsw.cz/estrava/api/?v=1&action=publicjidelnicek&idzar=103&typ=2&lang=CZ",
   "canteen": "Gymnázium Orlová",
-  "fetchedAt": "2026-12-24T23:18:03.866Z",
+  "fetchedAt": "2026-12-25T11:51:55.365Z",
   "days": [
     {
       "date": "2026-12-01",
